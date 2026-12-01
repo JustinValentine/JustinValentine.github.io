@@ -6,6 +6,13 @@
     <description>Robots and the tools around them, by Justin Valentine.</description>
     <language>en</language>
     <item>
+      <title>The ball-balancing robot leaves the simulator</title>
+      <link>https://justinvalentine.ca/posts/ball-balancing-robot-on-hardware/</link>
+      <guid>https://justinvalentine.ca/posts/ball-balancing-robot-on-hardware/</guid>
+      <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+      <description>The robot from the simulation post now balances a real ping-pong ball and rolls it around in a circle. Most of the work was getting it to see the ball through a reflective plate. It doesn&#x27;t bounce yet.</description>
+    </item>
+    <item>
       <title>A ball-balancing robot</title>
       <link>https://justinvalentine.ca/posts/ball-balancing-robot/</link>
       <guid>https://justinvalentine.ca/posts/ball-balancing-robot/</guid>

@@ -1,0 +1,204 @@
+title: The ball-balancing robot leaves the simulator
+date: 2026-12-01
+topics: vision, control, mechanisms
+math: yes
+summary: The robot from the simulation post now balances a real ping-pong ball and rolls it around in a circle. Most of the work was getting it to see the ball through a reflective plate. It doesn't bounce yet.
+image: images/ball-vision/orbit.jpg
+video: images/ball-vision/orbit.mp4
+---
+<figure>
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/ball-vision/orbit.jpg" width="1280" height="720">
+    <source src="../../images/ball-vision/orbit.mp4" type="video/mp4">
+  </video>
+  <figcaption>The robot rolling a ball around a 60&nbsp;mm circle.</figcaption>
+</figure>
+
+<p>The <a href="../ball-balancing-robot/index.html">last post</a> ended with a to-do list for the real robot: zero the encoders, calibrate the cameras, measure the delays, run the gravity calibration, then balance, then bounce. This post is how far down that list I&rsquo;ve made it. The robot now balances a real ping-pong ball and rolls it around in a circle. It doesn&rsquo;t bounce one yet.</p>
+<p>The balancing controller is pretty much the one from the simulator. The time went into everything the simulator had been handing it for free, like where the ball is, where the cameras are, and how heavy the plate really is. Most of this post is about the first one, because seeing the ball turned out to be a lot harder than I expected. The mechanism and the math are in the last post, so I won&rsquo;t repeat them here.</p>
+
+<h2>Cameras and lighting</h2>
+<p>The last post had two FireWire cameras running at 200 frames a second. One of them turned out to be broken, so I had to use different cameras. The robot now has a pair of USB3 cameras with wide lenses, looking straight up through the plate. They are slower than what I simulated with, at 83 frames a second, and as it turns out the delay is longer too. More on that below.</p>
+
+<table class="specs">
+  <tr><th>Cameras</th><td>Two Basler dart daA2448-70uc, 5&nbsp;MP colour, 89&nbsp;mm apart</td></tr>
+  <tr><th>Lenses</th><td>Edmund Optics Ci series, 3.5&nbsp;mm, f/4</td></tr>
+  <tr><th>Image</th><td>2448 by 1600 pixels, raw Bayer, 0.8&nbsp;ms exposure</td></tr>
+  <tr><th>Frame rate</th><td>83 frames a second (the cameras top out at 91 at this size)</td></tr>
+  <tr><th>Computer</th><td>A laptop with an RTX 4070 (8&nbsp;GB)</td></tr>
+</table>
+
+<figure>
+  <img src="../../images/ball-vision/cameras.jpg" alt="Two small cameras with wide glass lenses, each bolted to its own bracket in a round black printed base" width="1400" height="894" loading="lazy">
+  <figcaption>The two cameras and their lenses.</figcaption>
+</figure>
+
+<p>The trigger pins aren&rsquo;t reachable with the cameras in their cases, so the computer triggers both in software, each from its own thread, and the two exposures usually end up starting about a quarter of a millisecond apart. Each frame comes with its own camera&rsquo;s timestamp, so the tracker knows the gap and shifts the second camera&rsquo;s ball to where it would have been at the time of the first.</p>
+<p>The exposure is short, so the ball needs light, and I wanted it lit the same way no matter what the room lights are doing. The lighting is pretty basic. It&rsquo;s a rim of RGB LEDs around the cameras, under a couple of layers of diffuser sheet that came out of an old monitor.</p>
+
+<figure>
+  <img src="../../images/ball-vision/leds.jpg" alt="The base of the robot with the plate off. A ring of LEDs lights a white disc in rainbow colours, with the two cameras standing in the middle and three motors around it" width="1400" height="867" loading="lazy">
+  <figcaption>The LED rim lighting up the diffuser, with the plate off.</figcaption>
+</figure>
+
+<h2>Calibrating the cameras</h2>
+<p>To calibrate the two cameras I printed a small ChArUco board (10 by 7 squares of 25&nbsp;mm) on letter paper, in place of the big one from the last post, and moved it around above the cameras with the acrylic off. The first time through, the program just saved a picture every few seconds. That was hard to work with, since I couldn&rsquo;t tell what the cameras could see or when a picture was being taken, and I needed both hands for the board. So now there is a live view that waits until the board has been held still for 0.4&nbsp;s and then takes the shot by itself, and it shades the parts of each image that still need corners.</p>
+<p>The first calibration came out with an error of 1.5&nbsp;pixels, about three times what I was hoping for, and adding more lens terms didn&rsquo;t help. The problem turned out to be the board itself. A sheet of paper from my home printer isn&rsquo;t flat. OpenCV can solve for the shape of the board along with the camera, and when I let it, the two cameras (fitted separately) agreed on that shape to within 0.23&nbsp;mm. The paper was bowed by up to 1.2&nbsp;mm. With the fitted shape the error dropped to 0.5&nbsp;pixels, and after that I taped the paper to something flat.</p>
+
+<figure>
+  <img src="../../images/ball-vision/board-bow.png" alt="Contour map of the printed board. It is flat along the top and bows by about 1.2 millimetres toward the bottom left" width="1160" height="657" loading="lazy" style="background: #fff">
+  <figcaption>How far my printed board was from flat, worked out from the calibration pictures. The dots are the chessboard corners.</figcaption>
+</figure>
+
+<figure>
+  <img src="../../images/ball-vision/stereo-cal.jpg" alt="Left and right camera views of the taped-down calibration board in the top left of each image, with a green circle on each corner found" width="1400" height="320" loading="lazy">
+  <figcaption>What the two cameras see during calibration, with the board out toward a corner. The green circles are the corners each camera found.</figcaption>
+</figure>
+
+<p>The calibration put the cameras 89.0&nbsp;mm apart, where my CAD says 90. I measured across the lens barrels and got 1&nbsp;mm less than the CAD there too, so it&rsquo;s the CAD that is off.</p>
+<p>Then I accidentally bumped the focus ring on one of the lenses and had to do the whole thing again. That comes back later.</p>
+
+<h2>Finding the ball with colour</h2>
+<p>The ball is a bright orange ping-pong ball, so the obvious thing to try first was colour. The cameras give raw Bayer images, where every 2 by 2 block of pixels has one red, two green and one blue. I treat each block as one coloured cell, which gets me colour without any demosaicing. A histogram of cell colours for the ball, and another for everything else, gives the probability that a cell is part of the ball. I&rsquo;ll call that the colour model.</p>
+<p>That probability map is too rough to measure from, so I only use it to find where to look. From the middle of each candidate I cast 120 rays outward and mark the edge on each one, halfway between the level inside and the level outside. The rays from a camera to the edge of a sphere all lie on a cone, which means that as unit vectors \(\mathbf{v}_i\) their tips lie in a plane,</p>
+\[ \mathbf{n}\cdot\mathbf{v}_i = c , \]
+<p>where \(\mathbf{n}\) points at the centre of the ball. Fitting that plane with RANSAC throws out the rays that landed on a shadow or a reflection instead of the edge, and gives each camera a line of sight to the centre of the ball. The two lines of sight have to meet, and the ball has to come out 40&nbsp;mm across, which rules out most things that aren&rsquo;t the ball. After that the sphere fit from the last post runs on the edge rays that are left.</p>
+<p>In room light this worked well enough. Then I turned the LEDs on and it fell apart. The plate acts as a mirror for everything underneath it, so the lit diffuser and the dark holes around the cameras show up in the image on top of the ball, like ghosts superimposed on it. I tried changing the threshold, and then having it learn the ball&rsquo;s colour as it ran, and each fix worked until the lighting changed again. It was far too dependent on the lighting, and I didn&rsquo;t want a system that fragile.</p>
+
+<figure>
+  <img src="../../images/ball-vision/plate-reflection.jpg" alt="An orange ball resting on the clear plate, with its reflection in the acrylic and the two cameras below" width="1400" height="1078" loading="lazy">
+  <figcaption>The ball on the plate, with its reflection in the acrylic. The cameras get the same sort of thing from below.</figcaption>
+</figure>
+
+<figure>
+  <img src="../../images/ball-vision/reflections.jpg" alt="Camera view up through the plate. An orange ball, half covered by a blue haze from the lit plate and by the dark circle of a camera hole" width="1200" height="800" loading="lazy">
+  <figcaption>One camera frame, brightened. The ball is a single colour. The blue haze, the big dark disc and the small black ring are not on the ball.</figcaption>
+</figure>
+
+<p>Painting the underside black wasn&rsquo;t an option, since that is where the lights and the cameras are, so I needed something smarter than colour.</p>
+
+<h2>Training data without labelling anything</h2>
+<p>For data I recorded 48 five-second clips of the ball rolling, sitting still and in my hand, with different LED colours, the room lights on and off, and the ball anywhere from resting on the plate to held well above it. The recorder keeps about 15 stereo pairs a second, so that came to 3,579 pairs.</p>
+<p>The plan was to train a small neural network to find the ball, but I really didn&rsquo;t want to label thousands of images by hand. So I got two big pretrained models to do it for me. <a href="https://github.com/IDEA-Research/GroundingDINO">Grounding DINO</a> finds the ball from the text prompt &ldquo;orange ping pong ball&rdquo;, and <a href="https://github.com/facebookresearch/sam2">SAM&nbsp;2</a> traces its outline and follows it through the clip. They are far too slow to run on the robot, but they only have to go through each clip once.</p>
+
+<figure>
+  <img src="../../images/ball-vision/auto-labels.jpg" alt="Twelve close-ups of the ball in different light, each with a green outline that follows its edge" width="1200" height="900" loading="lazy">
+  <figcaption>Outlines from the two models, on frames with blue LEDs, white LEDs, no LEDs, a dark room, the ball over a camera and the ball up close.</figcaption>
+</figure>
+
+<p>I didn&rsquo;t want to just trust them, so the labels get checked with geometry. Both cameras are looking at the same ball, so for every stereo pair I fit the cone in each image and check that the two lines of sight actually meet, that the ball comes out at the 40.08&nbsp;mm I measured with calipers, and that it hasn&rsquo;t moved impossibly fast since the last frame. That kept 2,507 of the 3,579 pairs, 390 of which have no ball in either camera. Most of the pairs it threw out were ones it couldn&rsquo;t check, because the ball was only visible to one camera or was cut off by the edge of the image. Only 63 failed because the lines of sight missed or the size was wrong. I tried training with the unchecked pairs as well and it looked worse, though I didn&rsquo;t dig into that any further.</p>
+
+<h2>The network</h2>
+<p>The network that runs on the robot is a small U-Net with about 278,000 parameters. It takes the colour cells in and gives back, for each one, the probability that it is part of the ball.</p>
+
+<figure>
+  <img src="../../images/ball-vision/network.png" alt="Diagram of a U-Net: the colour cells are averaged 2 by 2, then go down through blocks of 24, 32, 48 and 64 channels and back up with skip connections, to an upsampled ball probability" width="1576" height="568" loading="lazy" style="background: #fff">
+  <figcaption>The network. The numbers are channels. The bottom block uses dilated convolutions so that it can see a whole ball at once.</figcaption>
+</figure>
+
+<p>My first version worked at full resolution and was accurate, but up close the ball is 500&nbsp;pixels across, which is a lot more detail than it needs. This version averages the cells 2 by 2 on the way in and scales its answer back up on the way out. It was just as accurate on a clip I had held back, and about four times faster.</p>
+<p>Training takes about 15 minutes on the laptop. It runs 40 epochs of random 256 by 256 crops, with a cross-entropy plus Dice loss that is weighted more heavily near the edge of the ball, since the edge is what the tracker measures. The augmentation is aimed at what goes wrong on this robot. Besides the usual gain, white balance, noise and motion blur, it pastes in balls from other frames and adds a picture of the empty plate on top as a fake reflection.</p>
+
+<table class="specs">
+  <tr><th>Overlap with the labels (IoU)</th><td>0.97. A network trained on only my first session of clips got 0.34</td></tr>
+  <tr><th>Ball centre</th><td>Within 0.7 of a cell, or 1.4&nbsp;pixels</td></tr>
+  <tr><th>Empty frames where it saw a ball</th><td>1 of 22</td></tr>
+</table>
+
+<p>Those numbers are from six of the 48 clips that I kept out of training. I did use them to pick which epoch to keep and to debug the tracker, though, so they are probably a little optimistic.</p>
+<p>The network only replaces the colour histogram. Its probability map goes through the same ray casting and cone fit as before. On five of the held-back clips, picked to cover the different conditions, the tracker found the ball in 92% of the pairs where both cameras could see it, compared to 72% with the colour model. Both numbers are with a looser limit on how closely the two lines of sight have to meet (3&nbsp;pixels instead of 1.5), for reasons I&rsquo;ll get to.</p>
+
+<figure>
+  <img src="../../images/ball-vision/colour-vs-net.jpg" alt="Two rows of three images. Left: the camera view. Middle: the colour model's map, grey and noisy, with a dark bite out of the ball. Right: the network's map, a clean white disc on black" width="1836" height="800" loading="lazy">
+  <figcaption>The left camera on top and the right camera below. From left to right: the image, the colour model&rsquo;s probability map, and the network&rsquo;s. The colour map is noisy and has a bite out of the ball where a reflection covers it.</figcaption>
+</figure>
+
+<h2>Getting the delay down</h2>
+<p>The network runs in C++ through <a href="https://developer.nvidia.com/tensorrt">TensorRT</a> at half precision. For the 544 by 544 cells around the ball, one camera&rsquo;s call takes about 1.1&nbsp;ms, and that includes copying the image to the GPU and the answer back.</p>
+<p>My first version of the tracker took 12&nbsp;ms per pair, which is the whole time between frames. Most of that was left over from the colour model, which needed a wide margin of background around the ball. Cropping tighter, running the two cameras at the same time on separate threads, and speeding up the pixel conversions got it down to 4.3&nbsp;ms, which keeps up with the cameras.</p>
+
+<figure>
+  <img src="../../images/ball-vision/latency.png" alt="Timeline from 0 to 17 milliseconds: 0.8 ms of exposure, about 12 ms of readout, USB and pairing, then 4.3 ms of tracking" width="1164" height="432" loading="lazy" style="background: #fff">
+  <figcaption>From the start of the exposure to the controller having a ball position: 17&nbsp;ms typically, and 18.4&nbsp;ms at the 99th percentile. I measured the two ends, and the middle part is what is left over.</figcaption>
+</figure>
+
+<p>Most of the delay is now in the cameras themselves, and at 17&nbsp;ms it is nearly three times the 6&nbsp;ms I had assumed in the simulator. The controller makes up for it by predicting the ball forward, and for that it needs to know exactly when each frame was taken. To find out what the cameras&rsquo; timestamps mark, I made the exposure 3.2&nbsp;ms longer and the delay grew by 3.2&nbsp;ms, so they mark the start of the exposure. The timestamp offset I had carried over from the old cameras was off by 3.4&nbsp;ms.</p>
+
+<h2>The cameras move</h2>
+<p>Even with the network, some pairs kept failing because the two lines of sight didn&rsquo;t meet. My first guess was the gap between the two exposures, and my second was that the calibration didn&rsquo;t cover the corners of the images well enough. I recalibrated with better coverage and it barely helped. I finally found the problem by plotting how far the right camera&rsquo;s line of sight passed above or below the left one&rsquo;s, clip by clip, in the order I recorded them.</p>
+
+<figure>
+  <img src="../../images/ball-vision/camera-drift.png" alt="Scatter of the ball's mismatch in pixels against clip number, rising from about 0.4 to 1.9 pixels" width="1223" height="642" loading="lazy" style="background: #fff">
+  <figcaption>The median miss in each clip, all with the same calibration. The line is a straight-line fit.</figcaption>
+</figure>
+
+<p>The cameras were slowly turning relative to each other in their mount as I handled the robot. Between one calibration and the next they had moved by 0.26&deg;, and with these lenses a tenth of a degree is already 2&nbsp;pixels. Only part of that turn pushes the lines of sight apart and shows up in the plot. The rest moves the ball in depth. It is also what had happened with the focus ring earlier: turning it had twisted that camera by a quarter of a degree.</p>
+<p>The proper fix is a stiffer mount, which I haven&rsquo;t built yet. For now the tracker watches for it, and when the lines of sight stop meeting it fits a small rotation that brings them back together. I also tried to get the other half of the motion, the part that changes the depth, from the fact that the ball should always measure 40&nbsp;mm. That didn&rsquo;t work, because the measured diameter changes by about 0.25&nbsp;mm with the lighting, and that looks exactly like a camera that has turned. I&rsquo;ve left that part switched off.</p>
+
+<h2>Where the cameras are</h2>
+<p>The controller also needs to know where the cameras sit relative to the robot. For this I taped the paper board on top of the acrylic, printed side down, and had the robot hold 19 different poses while the cameras looked at the board through the plate. The encoders say how the plate moved and the pictures say how the board moved, so the camera position is whatever makes the two agree, with the bending of the light through the acrylic included.</p>
+
+<figure>
+  <img src="../../images/ball-vision/hand-eye-outside.jpg" alt="The robot from the side, holding its clear plate up. A paper calibration board is taped to the top of the plate with its pattern facing down toward the two cameras" width="1400" height="1113" loading="lazy">
+  <figcaption>The board taped to the plate, facing down at the cameras.</figcaption>
+</figure>
+
+<figure>
+  <img src="../../images/ball-vision/hand-eye.jpg" alt="Three camera views of a paper calibration board taped to the clear plate, at different tilts, with a green circle on every corner" width="1546" height="435" loading="lazy">
+  <figcaption>Three of the 19 poses as one camera saw them, with the corners it found.</figcaption>
+</figure>
+
+<p>My first fit put the cameras above the plate, looking down, with an error of 79&nbsp;pixels. I had mirrored the board, and the synthetic data I tested the code on was mirrored the same way, so the test had passed. With that fixed the error is under 3&nbsp;pixels and the cameras are under the plate, looking up, and turned 119&deg; from where the config file had them.</p>
+<p>The same pictures showed two places where the real robot differs from the CAD. The plate twists about 7% more than the model says it should, and it drops about 6&nbsp;mm further between its working height and its resting height.</p>
+
+<figure>
+  <img src="../../images/ball-vision/camera-pose.png" alt="Plan view of the two camera positions, with the point halfway between them almost on top of the plate centre from the CAD" width="1120" height="771" loading="lazy" style="background: #fff">
+  <figcaption>Where the fit puts the cameras. It is never told where the centre of the plate is, and the point halfway between the cameras lands 2.4&nbsp;mm from it.</figcaption>
+</figure>
+
+<h2>Zeroing and gravity compensation</h2>
+<p>With the motors off, the plate drops until the cranks rest on the base, and I use that pose as the encoder zero. To check which way each motor counts, I turned them one at a time by hand while watching the encoders. All three counted backwards from what the model expects, which would have been an exciting thing to find out with the power on.</p>
+<p>Getting up off the stops is done one leg at a time, a few degrees each in turn, so that the plate never tilts by more than about 2&deg; on the way up. It climbs back down the same way before the motors switch off.</p>
+<p>The gravity calibration from the last post runs on the real robot now. It visits 24 poses (fewer than the 40 I had planned, since I kept the cranks well clear of their limits), each approached from both directions so that friction cancels out. The result was that the robot needs 37% more torque to hold itself up than the CAD model says. I don&rsquo;t know yet whether that is a heavier plate than I assumed or motors that are weaker than their numbers. Either way, the fitted model predicts the holding torque at poses it wasn&rsquo;t fitted on to within 0.02&nbsp;N&middot;m, where the CAD model is off by 0.10.</p>
+<p>A nice way to try it out is to turn the position control off altogether, so that the motors only hold up the weight, and push the plate around by hand.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="../../images/ball-vision/gravity-float.jpg" width="1280" height="720">
+    <source src="../../images/ball-vision/gravity-float.mp4" type="video/mp4">
+  </video>
+  <figcaption>Gravity compensation. The motors are holding up the weight of the plate and nothing else.</figcaption>
+</figure>
+
+<h2>Balancing</h2>
+<p>The first time I ran the balance controller the motors shook, very loudly, and I stopped it. I had set the damping to a value that works on my haptic bow, which uses the same motors. The log showed a strong tone at around 90&nbsp;Hz. My best guess is that inside the play in the joints each motor is only moving its own rotor, and that much damping is far too much for something that light. Putting the damping back to the value stored in the motor controllers made it quiet.</p>
+
+<figure>
+  <img src="../../images/ball-vision/vibration.png" alt="Torque spectrum on a log scale: with the higher damping there is a sharp peak at 90 hertz, and with the lower damping the spectrum is flat" width="1278" height="666" loading="lazy" style="background: #fff">
+  <figcaption>The torque in one motor while holding the plate level, with the two damping values (in N&middot;m&middot;s/rad).</figcaption>
+</figure>
+
+<p>The same log showed that the controller had never seen the ball at all. The tracker had been crashing on startup, because of a bug I introduced when I added a key to the viewer for recording clips.</p>
+<p>The real robot also runs a little differently from the simulated one. The control loop is 500&nbsp;Hz instead of 1&nbsp;kHz, since 1&nbsp;kHz turned out to be just out of reach for my USB CAN adapter with three motors, and for these first runs I limited the tilt to 3&deg;.</p>
+<p>With all of that sorted out, it balanced, and pretty easily. One run went for more than six minutes without losing the ball. Sitting still, the ball stayed a median of 1.5&nbsp;mm from the centre. When I asked for a circle of 60&nbsp;mm radius every 4&nbsp;s, I got one of 55&nbsp;mm on average every 4.1&nbsp;s, with the motors never needing more than 0.74&nbsp;N&middot;m.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="../../images/ball-vision/balance.jpg" width="1280" height="720">
+    <source src="../../images/ball-vision/balance.mp4" type="video/mp4">
+  </video>
+  <figcaption>Balancing. I knock the ball away a few times and it brings it back.</figcaption>
+</figure>
+
+<figure>
+  <img src="../../images/ball-vision/ball-path.png" alt="The ball's path from above: a small blue dot of movement at the centre while balancing, and several laps of an orange circle close to the dashed 60 millimetre one" width="1012" height="987" loading="lazy" style="background: #fff">
+  <figcaption>Twenty seconds of each, taken from the calmest stretches of that run, which is why this circle is closer to 60&nbsp;mm than the average. These are the controller&rsquo;s own estimates of where the ball was.</figcaption>
+</figure>
+
+<h2>What&rsquo;s left</h2>
+<p>Bouncing is the big one. It works in the simulator, but on the real robot it died as soon as I asked for the first bounce, when one of the motor drivers faulted partway through the launch. The simulated launch peaks at about 430&nbsp;W, and the supply I&rsquo;m using is the 24&nbsp;V, 5&nbsp;A one from the moteus dev kit, which is 120&nbsp;W. I&rsquo;m fairly sure that is the reason, but I haven&rsquo;t proven it. So the next step is a bigger supply or a battery, and then I can find out whether the songs from the last post work on a real ball.</p>
+<p>There is also a list of smaller things:</p>
+<ul>
+  <li>The cameras need a mount that doesn&rsquo;t move.</li>
+  <li>The real robot and the model disagree in the places I mentioned (the torque, the twist and the resting height), and I&rsquo;d like to know why.</li>
+  <li>The circle comes out 5&nbsp;mm small.</li>
+  <li>Every number in this post for where the ball is comes from the robot&rsquo;s own cameras. I&rsquo;d like to check them against something else.</li>
+</ul>
+<p>The code so far is on <a href="https://github.com/JustinValentine/ball-balancing-robot">GitHub</a>. The work in this post will go up once I&rsquo;ve tidied it.</p>
