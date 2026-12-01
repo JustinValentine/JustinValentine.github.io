@@ -227,17 +227,6 @@
   <img src="../../images/ball-vision/ball-path.png" alt="The ball's path from above: a small blue dot of movement at the centre while balancing, and several laps of an orange circle close to the dashed 60 millimetre one" width="1012" height="987" loading="lazy" style="background: #fff">
   <figcaption>Twenty seconds of each, taken from the calmest stretches of that run, which is why this circle is closer to 60&nbsp;mm than the average. These are the controller&rsquo;s own estimates of where the ball was.</figcaption>
 </figure>
-
-<h2>What&rsquo;s left</h2>
-<p>Bouncing is the big one. It works in the simulator, but on the real robot it died as soon as I asked for the first bounce, when one of the motor drivers faulted partway through the launch. The simulated launch peaks at about 430&nbsp;W, and the supply I&rsquo;m using is the 24&nbsp;V, 5&nbsp;A one from the moteus dev kit, which is 120&nbsp;W. I&rsquo;m fairly sure that is the reason, but I haven&rsquo;t proven it. So the next step is a bigger supply or a battery, and then I can find out whether the songs from the last post work on a real ball.</p>
-<p>There is also a list of smaller things:</p>
-<ul>
-  <li>The cameras need a mount that doesn&rsquo;t move.</li>
-  <li>The real robot and the model disagree in the places I mentioned (the torque, the twist and the resting height), and I&rsquo;d like to know why.</li>
-  <li>The circle comes out 5&nbsp;mm small.</li>
-  <li>Every number in this post for where the ball is comes from the robot&rsquo;s own cameras. I&rsquo;d like to check them against something else.</li>
-</ul>
-<p>The code so far is on <a href="https://github.com/JustinValentine/ball-balancing-robot">GitHub</a>. The work in this post will go up once I&rsquo;ve tidied it.</p>
         </div>
         <p class="post-contact">Questions or comments? Email me at <a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a>.</p>
         <nav class="post-nav" aria-label="Older and newer posts"><a href="../ball-balancing-robot/index.html">&larr; A ball-balancing robot</a><span></span></nav>
