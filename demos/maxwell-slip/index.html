@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maxwell-slip vs Coulomb</title>
+<style>
+:root{--bg:#FFFFFF;--ink:#14202E;--mute:#59626D;--rule:rgba(20,32,46,.18);--ms:#0072B2;--co:#D55E00}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink)}
+body{font:20px/1.35 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:12px 24px 10px}
+h1{margin:0;font-size:28px;font-weight:600;letter-spacing:.005em}
+main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr);gap:8px 28px;min-height:0}
+.panel{position:relative;min-height:0;border-top:1.5px solid var(--ink)}
+#tp{grid-column:1/3}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ctl{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+#read{font-size:22px;font-variant-numeric:tabular-nums}
+#read b{font-weight:600;display:inline-block;min-width:3.4em;text-align:right}
+#read .ms{color:var(--ms)}#read .co{color:var(--co)}
+#mode{color:var(--mute)}
+button{font:inherit;font-size:18px;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:4px;padding:4px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ms);outline-offset:2px}
+kbd{font:inherit;font-size:15px;border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-right:6px;opacity:.8}
+label{font-size:18px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+input[type=range]{width:180px;accent-color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+output{font-variant-numeric:tabular-nums;min-width:9.5em}
+.note{margin:0;font-size:16px;color:var(--mute)}
+@media (max-width:900px){
+ body{height:auto;padding:12px 16px}
+ h1{font-size:22px}
+ main{grid-template-columns:1fr;grid-template-rows:none}
+ .panel{height:58vh}#tp{grid-column:auto;height:40vh}
+ input[type=range]{width:130px}
+}
+</style>
+<h1>Friction that remembers: a Maxwell-slip model vs Coulomb</h1>
+<main>
+ <section class="panel" id="pm"><canvas id="cm" aria-label="Mechanism: blocks tied by springs to one driven bar"></canvas></section>
+ <section class="panel" id="pf"><canvas id="cf" aria-label="Friction torque against displacement"></canvas></section>
+ <section class="panel" id="tp"><canvas id="ct" aria-label="Last six seconds: displacement and torque"></canvas></section>
+</main>
+<div id="ctl">
+ <div class="row" id="read" aria-live="off">
+  <span class="ms">Maxwell-slip τ = <b id="rm">0.00</b> N m</span>
+  <span class="co">Coulomb τ = <b id="rc">0.00</b> N m</span>
+  <span>elements slipping: <b id="rn" style="min-width:3.2em">0 of 6</b></span>
+  <span id="mode"></span>
+ </div>
+ <div class="row" role="group" aria-label="Presets">
+  <button data-p="1"><kbd>1</kbd>sine sweep (large)</button>
+  <button data-p="2"><kbd>2</kbd>small reversals (presliding)</button>
+  <button data-p="3"><kbd>3</kbd>hold still, encoder noise ±1 count</button>
+  <button data-p="4"><kbd>4</kbd>inner loop (memory)</button>
+  <button id="pause" aria-pressed="false"><kbd>space</kbd>pause</button>
+ </div>
+ <div class="row">
+  <label>elements K <input type="range" id="K" min="1" max="8" step="1" value="6"><output id="Ko" style="min-width:1.5em">6</output></label>
+  <label>amplitude <input type="range" id="A" min="0" max="1000" step="1"><output id="Ao"></output></label>
+  <label>frequency <input type="range" id="F" min="0" max="1000" step="1"><output id="Fo" style="min-width:4.5em"></output></label>
+  <label><input type="checkbox" id="Q" checked> encoder quantisation (1.53 mrad per count)</label>
+ </div>
+ <p class="note">Leader J1: sliding level 1.87 N m, ratio 42, 500 Hz. Elements in motor angle, δ = 7.7, 16, 32, 64, 130, 260 mrad (other K: same span, log-spaced), equal weights for illustration. Coulomb = 1.87 tanh(100 q̇), q̇ from encoder differences low-passed at 180 rad/s as in libbarrett. Keys: 1–4 presets, space pause, ←/→ move the bar one count (shift: 20), Q quantisation, R restart. Drag the bar.</p>
+</div>
+<script>
+// CORE-BEGIN
+const ENC = 1.53;     // mrad per encoder count at the motor
+const N1 = 42;        // J1 gear ratio
+const LEVEL = 1.87;   // N m at J1 (leader sliding level)
+const DT = 0.002;     // 500 Hz
+const WV = 180;       // rad/s, libbarrett joint_velocity_filter (first-order low-pass)
+const AV = 1 - Math.exp(-WV * DT);
+const HOLD = 20.4;    // mrad, hold point for preset 3
+const GRID6 = [7.7, 16, 32, 64, 130, 260];
+const DEF = {1: [400, 0.4], 2: [10, 1.0], 3: [20, 0.4], 4: [300, 0.2]};
+const IW = [-1, 0, -0.45, 1, 0, 0.45, -1];   // inner-loop waypoints, units of A
+let IL = 0; for (let i = 0; i + 1 < IW.length; i++) IL += Math.abs(IW[i + 1] - IW[i]);
+
+function makeGrid(K) {
+  if (K === 6) return GRID6.slice();
+  if (K === 1) return [32];
+  const a = Math.log(7.7), b = Math.log(260), g = [];
+  for (let i = 0; i < K; i++) g.push(Math.round(Math.exp(a + (b - a) * i / (K - 1)) * 10) / 10);
+  return g;
+}
+function makeMS(K, level) {
+  const d = makeGrid(K);
+  return {d, w: d.map(() => level / K), z: new Float64Array(K), slip: new Int8Array(K)};
+}
+// z_k <- clamp(z_k + dx, +-delta_k);  f = sum w_k z_k / delta_k
+function msStep(m, dx) {
+  let f = 0;
+  for (let k = 0; k < m.d.length; k++) {
+    const d = m.d[k]; let z = m.z[k] + dx, s = 0;
+    if (z > d) { s = z > d + 1e-9 ? 1 : 0; z = d; }
+    else if (z < -d) { s = z < -d - 1e-9 ? -1 : 0; z = -d; }
+    m.z[k] = z; m.slip[k] = s; f += m.w[k] * z / d;
+  }
+  return f;
+}
+const ease = u => (1 - Math.cos(Math.PI * u)) / 2;
+function innerPath(c) {          // c in cycles; lead-in 0 -> -1, then the closed cycle IW
+  let u = c * IL;
+  if (u < 1) return -ease(u);
+  u = (u - 1) % IL;
+  for (let i = 0; i + 1 < IW.length; i++) {
+    const d = Math.abs(IW[i + 1] - IW[i]);
+    if (u <= d) return IW[i] + (IW[i + 1] - IW[i]) * ease(u / d);
+    u -= d;
+  }
+  return IW[IW.length - 1];
+}
+function makeSim(K) {
+  return {K, ms: makeMS(K, LEVEL), quant: true, preset: 1, A: DEF[1][0], f: DEF[1][1], ph: 0, t: 0,
+    xTrue: 0, xMeas: 0, fMS: 0, fC: 0, dq: 0, dqF: 0, noise: 0, manual: false, target: 0};
+}
+function resetSim(S, p) {
+  S.preset = p; S.manual = false; S.t = 0; S.ph = 0; S.noise = 0;
+  S.ms = makeMS(S.K, LEVEL); S.xTrue = 0; S.xMeas = 0; S.fMS = 0; S.fC = 0; S.dq = 0; S.dqF = 0;
+  S.A = DEF[p][0]; S.f = DEF[p][1];
+}
+function simStep(S, rnd) {
+  S.t += DT;
+  if (S.manual) S.xTrue += (S.target - S.xTrue) * 0.12;
+  else if (S.preset === 1 || S.preset === 2) { S.ph += 2 * Math.PI * S.f * DT; S.xTrue = S.A * Math.sin(S.ph); }
+  else if (S.preset === 3) S.xTrue = S.t < 1 ? HOLD * ease(S.t) : HOLD;
+  else { S.ph += S.f * DT; S.xTrue = S.A * innerPath(S.ph); }
+  let m = S.quant ? Math.round(S.xTrue / ENC) * ENC : S.xTrue;
+  if (S.preset === 3 && !S.manual && S.t >= 1.2) {
+    if (rnd() < 0.3) S.noise = Math.max(-1, Math.min(1, S.noise + (rnd() < 0.5 ? -1 : 1)));
+    m += S.noise * ENC;
+  }
+  const dx = m - S.xMeas; S.xMeas = m;
+  S.fMS = msStep(S.ms, dx);
+  S.dq = dx / DT / 1000 / N1;               // joint rad/s, encoder difference
+  S.dqF += AV * (S.dq - S.dqF);             // as libbarrett: low-pass 180 rad/s
+  S.fC = LEVEL * Math.tanh(100 * S.dqF);
+}
+// CORE-END
+
+const $ = id => document.getElementById(id);
+const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif';
+const C = {bg: '#FFFFFF', ink: '#14202E', mute: '#59626D', rule: 'rgba(20,32,46,0.16)', ms: '#0072B2', co: '#D55E00', block: '#DCDCDC', gauge: '#9A9A9A'};
+const TMAX = 2.4;
+const S = makeSim(6);
+const CAP = 6000, xs = new Float32Array(CAP), fm = new Float32Array(CAP), fc = new Float32Array(CAP);
+let head = 0, count = 0, paused = false, last = performance.now(), acc = 0, frameNo = 0;
+const lastSlip = new Float64Array(8).fill(-1);
+const view = {xrM: 400, xrF: 460, xrT: 460};
+const tgt = {xrM: 400};
+
+function cv(id) {
+  const c = $(id), o = {c, x: c.getContext('2d'), w: 0, h: 0};
+  const fit = () => { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    o.w = r.width; o.h = r.height; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); o.d = d; };
+  new ResizeObserver(() => { fit(); if (o.ready) drawAll(); }).observe(c.parentElement); fit(); return o;
+}
+const CM = cv('cm'), CF = cv('cf'), CT = cv('ct');
+
+function begin(o) { const x = o.x; x.setTransform(o.d, 0, 0, o.d, 0, 0); x.fillStyle = C.bg; x.fillRect(0, 0, o.w, o.h); x.lineCap = 'round'; x.lineJoin = 'round'; return x; }
+function line(x, x0, y0, x1, y1) { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); }
+function arrow(x, x0, y0, x1, y1, hd = 11) {
+  line(x, x0, y0, x1, y1);
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  x.beginPath(); x.moveTo(x1, y1);
+  x.lineTo(x1 - hd * Math.cos(a - 0.32), y1 - hd * Math.sin(a - 0.32));
+  x.lineTo(x1 - hd * Math.cos(a + 0.32), y1 - hd * Math.sin(a + 0.32)); x.closePath(); x.fill();
+}
+function font(x, px, it) { x.font = (it ? 'italic ' : '') + px + 'px ' + FONT; }
+function sym(x, main, sub, X, Y, px) {   // italic symbol with subscript
+  font(x, px, true); x.fillText(main, X, Y); const w = x.measureText(main).width;
+  if (sub) { font(x, Math.round(px * 0.72), false); x.fillText(sub, X + w + 1, Y + px * 0.28); }
+}
+function nice(r) { const p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+const fmt = v => (v < 0 ? '−' : v > 0 ? '+' : ' ') + Math.abs(v).toFixed(2);
+const num = v => (v < 0 ? '−' : '') + Math.abs(v).toString();
+
+function drawMech() {
+  const o = CM, x = begin(o), W = o.w, H = o.h, K = S.ms.d.length;
+  x.fillStyle = C.mute; font(x, 17); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillText('Mechanism: K elements on one driven bar', 0, 24);
+  const top = 96, bot = H - 70, rowH = (bot - top) / K;
+  const bh = Math.min(44, rowH * 0.58), bw = Math.min(88, W * 0.105);
+  const bx0 = W * 0.66, T = W * 0.14, L0 = W * 0.2, s = T / view.xrM;
+  const barX = bx0 + S.xMeas * s;
+  o.geom = {bx0, T, s, top, bot};
+  // rest line
+  x.strokeStyle = C.rule; x.lineWidth = 1.2; x.setLineDash([3, 5]); line(x, bx0, top - 60, bx0, H - 6); x.setLineDash([]);
+  // x arrow
+  x.strokeStyle = C.ink; x.fillStyle = C.ink; x.lineWidth = 1.6;
+  line(x, bx0, top - 66, bx0, top - 48);
+  if (Math.abs(barX - bx0) > 12) arrow(x, bx0, top - 57, barX, top - 57, 10); else line(x, bx0, top - 57, barX, top - 57);
+  sym(x, 'x', '', barX + (barX >= bx0 ? 8 : -20), top - 51, 22);
+  // column headers
+  const gL = W * 0.905, g0 = W * 0.918, g1 = W * 0.992;
+  x.fillStyle = C.mute; font(x, 16); x.textAlign = 'right'; x.fillText('δ, mrad', gL, top - 14);
+  x.textAlign = 'center'; font(x, 16, true); x.fillText('z/δ', (g0 + g1) / 2, top - 14);
+  const now = S.t;
+  for (let k = 0; k < K; k++) {
+    const yc = top + rowH * (k + 0.5), yg = yc + bh / 2, d = S.ms.d[k], z = S.ms.z[k];
+    const slipping = lastSlip[k] >= 0 && now - lastSlip[k] < 0.08;
+    // ground
+    x.strokeStyle = C.ink; x.lineWidth = 1.6; line(x, W * 0.015, yg, W * 0.645, yg);
+    x.lineWidth = 1.1; x.beginPath();
+    for (let hx = W * 0.015 + 10; hx <= W * 0.645; hx += 13) { x.moveTo(hx, yg); x.lineTo(hx - 8, yg + 8); }
+    x.stroke();
+    // spring + block
+    const len = Math.max(L0 + z * s, L0 * 0.2), bR = barX - len, bL = bR - bw;
+    x.lineWidth = 1.8; x.strokeStyle = C.ink;
+    const lead = Math.min(12, len * 0.15), n = 8, amp = Math.min(9, bh * 0.22), zx0 = bR + lead, zx1 = barX - lead;
+    x.beginPath(); x.moveTo(bR, yc); x.lineTo(zx0, yc);
+    for (let i = 0; i < n; i++) { const xa = zx0 + (zx1 - zx0) * (i + 0.5) / n; x.lineTo(xa, yc + (i % 2 ? amp : -amp)); }
+    x.lineTo(zx1, yc); x.lineTo(barX, yc); x.stroke();
+    x.fillStyle = slipping ? C.ms : C.block; x.lineWidth = 1.8;
+    x.fillRect(bL, yg - bh, bw, bh); x.strokeRect(bL, yg - bh, bw, bh);
+    x.fillStyle = slipping ? C.bg : C.ink; x.textAlign = 'left'; x.textBaseline = 'middle';
+    const fs = Math.min(22, Math.max(16, bh * 0.5));
+    sym(x, 'w', String(k + 1), bL + bw / 2 - fs * 0.55, yg - bh / 2, fs);
+    // delta label + gauge
+    x.textBaseline = 'middle'; x.textAlign = 'right'; x.fillStyle = C.ink; font(x, 17);
+    x.fillText(d < 10 ? d.toFixed(1) : d.toFixed(0), gL, yc);
+    const gc = (g0 + g1) / 2, gh = (g1 - g0) / 2, v = z / d;
+    x.strokeStyle = C.ink; x.lineWidth = 1.2; line(x, g0, yc, g1, yc);
+    line(x, g0, yc - 7, g0, yc + 7); line(x, g1, yc - 7, g1, yc + 7); line(x, gc, yc - 4, gc, yc + 4);
+    x.fillStyle = slipping ? C.ms : C.gauge;
+    x.fillRect(Math.min(gc, gc + v * gh), yc - 5, Math.abs(v * gh), 10);
+  }
+  // bar
+  x.strokeStyle = C.ink; x.lineWidth = 6; line(x, barX, top - 22, barX, bot + 4);
+  x.fillStyle = C.ink; x.beginPath(); x.arc(barX, top - 26, 11, 0, 7); x.fill();
+  if (!S.manual) { x.fillStyle = C.mute; font(x, 16); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('drag', barX + 18, top - 26); }
+  // torque arrows from the bar
+  const tl = W * 0.16 / TMAX;
+  [[S.fMS, C.ms, 'MS', H - 46], [S.fC, C.co, 'C', H - 18]].forEach(([f, col, lab, y]) => {
+    x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 3;
+    const e = barX + f * tl;
+    if (Math.abs(f * tl) > 12) arrow(x, barX, y, e, y, 12); else line(x, barX, y, e, y);
+    x.textBaseline = 'middle'; x.textAlign = 'left';
+    font(x, 20, true); let lw = x.measureText('τ').width + 2; font(x, 14); lw += x.measureText(lab).width;
+    sym(x, 'τ', lab, f >= 0 ? Math.max(e, barX) + 8 : Math.min(e, barX) - 8 - lw, y, 20);
+  });
+}
+
+function trailLen() {
+  if (S.manual) return 8;
+  if (S.preset === 3) return 3;
+  return Math.min(12, Math.max(1.5, 1.02 / S.f));
+}
+
+function drawFx() {
+  const o = CF, x = begin(o), W = o.w, H = o.h;
+  x.fillStyle = C.mute; font(x, 17); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillText('Torque against displacement', 0, 24);
+  const l = 64, r = 24, t = 46, b = 48, pw = W - l - r, ph = H - t - b, cx = l + pw / 2, cy = t + ph / 2;
+  const xr = view.xrF, X = v => cx + v / xr * pw / 2, Y = f => cy - f / TMAX * ph / 2;
+  // ticks on the frame edges
+  x.strokeStyle = C.rule; x.lineWidth = 1; x.fillStyle = C.mute; font(x, 16);
+  const st = nice(xr / 2.2); x.textAlign = 'center'; x.textBaseline = 'top';
+  for (let v = -Math.floor(xr / st) * st; v <= xr; v += st) { line(x, X(v), t + ph, X(v), t + ph + 6); x.fillText(num(+v.toPrecision(6)), X(v), t + ph + 9); }
+  x.textAlign = 'right'; x.textBaseline = 'middle';
+  for (const v of [-2, -1, 0, 1, 2]) { line(x, l - 6, Y(v), l, Y(v)); x.fillText(num(v), l - 10, Y(v)); }
+  x.setLineDash([4, 6]); x.strokeStyle = C.rule; x.lineWidth = 1.2;
+  line(x, l, Y(LEVEL), l + pw, Y(LEVEL)); line(x, l, Y(-LEVEL), l + pw, Y(-LEVEL)); x.setLineDash([]);
+  // axes through the origin
+  x.strokeStyle = C.ink; x.fillStyle = C.ink; x.lineWidth = 1.5;
+  arrow(x, l, cy, l + pw + 12, cy, 11); arrow(x, cx, t + ph, cx, t - 14, 11);
+  x.textAlign = 'left'; x.textBaseline = 'top'; sym(x, 'x', '', l + pw + 2, cy + 8, 22);
+  x.textAlign = 'right'; font(x, 16); x.fillStyle = C.mute; x.fillText('motor, mrad', l + pw - 4, cy + 10);
+  x.fillStyle = C.ink; x.textAlign = 'left'; x.textBaseline = 'middle'; sym(x, 'τ', '', cx + 10, t - 10, 22);
+  font(x, 16); x.fillStyle = C.mute; x.fillText('N m at J1', cx + 30, t - 10);
+  x.textAlign = 'right'; x.fillText('±1.87 sliding level', l + pw, Y(LEVEL) - 12);
+  // trails
+  const n = Math.min(count, Math.round(trailLen() / DT));
+  x.save(); x.beginPath(); x.rect(l - 2, t - 4, pw + 4, ph + 8); x.clip();
+  for (const [arr, col, lw] of [[fc, C.co, 2.4], [fm, C.ms, 3.2]]) {
+    x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
+    for (let i = n; i >= 1; i--) { const j = (head - i + CAP) % CAP; const px = X(xs[j]), py = Y(arr[j]); i === n ? x.moveTo(px, py) : x.lineTo(px, py); }
+    x.stroke();
+  }
+  x.restore();
+  for (const [f, col] of [[S.fC, C.co], [S.fMS, C.ms]]) { x.fillStyle = col; x.beginPath(); x.arc(X(S.xMeas), Y(f), 7, 0, 7); x.fill(); }
+  // legend
+  x.textAlign = 'left'; x.textBaseline = 'middle'; font(x, 18);
+  const lx = l + 14, ly = t + 16;
+  x.lineWidth = 3.2; x.strokeStyle = C.ms; line(x, lx, ly, lx + 30, ly); x.fillStyle = C.ink; x.fillText('Maxwell-slip, K = ' + S.ms.d.length, lx + 40, ly);
+  x.lineWidth = 2.4; x.strokeStyle = C.co; line(x, lx, ly + 28, lx + 30, ly + 28); x.fillText('Coulomb, 1.87 tanh(100 q̇)', lx + 40, ly + 28);
+}
+
+function drawTime() {
+  const o = CT, x = begin(o), W = o.w, H = o.h;
+  x.fillStyle = C.mute; font(x, 17); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillText('Last 6 seconds', 0, 24);
+  const l = 120, r = 20, t = 40, b = 34, pw = W - l - r, h1 = (H - t - b) * 0.34, gap = 24, h2 = H - t - b - h1 - gap, t2 = t + h1 + gap;
+  const N = 3000, n = Math.min(count, N), xr = view.xrT;
+  const PX = i => l + pw * (1 - i / (N - 1));
+  const strip = (top, h, rng, ticks, label, unit, series) => {
+    const Y = v => top + h / 2 - v / rng * h / 2;
+    x.strokeStyle = C.rule; x.lineWidth = 1; line(x, l, Y(0), l + pw, Y(0));
+    x.fillStyle = C.mute; font(x, 16); x.textAlign = 'right'; x.textBaseline = 'middle';
+    for (const v of ticks) { x.fillText(num(v), l - 8, Y(v)); if (v) { x.setLineDash([3, 6]); line(x, l, Y(v), l + pw, Y(v)); x.setLineDash([]); } }
+    x.strokeStyle = C.ink; x.lineWidth = 1.5; line(x, l, top, l, top + h);
+    x.fillStyle = C.ink; x.textAlign = 'left'; sym(x, label, '', 0, top + h / 2 - 10, 22);
+    font(x, 16); x.fillStyle = C.mute; x.fillText(unit, 0, top + h / 2 + 14);
+    x.save(); x.beginPath(); x.rect(l, top - 3, pw, h + 6); x.clip();
+    for (const [arr, col, lw] of series) {
+      x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
+      for (let i = n - 1; i >= 0; i--) { const j = (head - 1 - i + CAP) % CAP, px = PX(i), py = Y(arr[j]); i === n - 1 ? x.moveTo(px, py) : x.lineTo(px, py); }
+      x.stroke();
+    }
+    x.restore();
+  };
+  const xt = nice(xr * 0.8);
+  strip(t, h1, xr, [-xt, 0, xt].map(v => +v.toPrecision(6)), 'x', 'mrad', [[xs, C.ink, 2]]);
+  strip(t2, h2, TMAX, [-2, -1, 0, 1, 2], 'τ', 'N m', [[fc, C.co, 2], [fm, C.ms, 2.8]]);
+  x.fillStyle = C.mute; font(x, 16); x.textAlign = 'center'; x.textBaseline = 'top';
+  for (let s = 0; s <= 6; s++) { const px = l + pw * (1 - s / 6); x.strokeStyle = C.ink; x.lineWidth = 1; line(x, px, H - b, px, H - b + 5); x.fillText(s ? '−' + s + ' s' : 'now', px, H - b + 8); }
+}
+
+// ---- controls ----
+const aFrom = v => 2 * Math.pow(300, v / 1000), aTo = A => Math.round(1000 * Math.log(A / 2) / Math.log(300));
+const fFrom = v => 0.05 * Math.pow(40, v / 1000), fTo = f => Math.round(1000 * Math.log(f / 0.05) / Math.log(40));
+function showSliders() {
+  $('A').value = aTo(S.A); $('F').value = fTo(S.f);
+  $('Ao').textContent = (S.preset === 3 && !S.manual) ? 'n/a (hold)' : S.A.toFixed(S.A < 20 ? 1 : 0) + ' mrad (' + (S.A / N1).toFixed(2) + ' at J1)';
+  $('Fo').textContent = S.f.toFixed(2) + ' Hz';
+}
+function presetTargets() {
+  if (S.manual) return;
+  tgt.xrM = S.preset === 3 ? 22 : S.A;
+}
+function select(p) {
+  resetSim(S, p); count = 0; head = 0; lastSlip.fill(-1);
+  presetTargets(); view.xrM = tgt.xrM; view.xrF = S.preset === 3 ? 26 : S.A * 1.18; view.xrT = view.xrF;
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.p === p)));
+  showSliders();
+}
+function goManual() {
+  if (S.manual) return;
+  S.manual = true; S.target = S.xTrue;
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+}
+function setPause(p) { paused = p; $('pause').setAttribute('aria-pressed', String(p)); $('pause').lastChild.textContent = p ? 'resume' : 'pause'; }
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { select(+b.dataset.p); b.blur(); }));
+$('pause').addEventListener('click', e => { setPause(!paused); e.currentTarget.blur(); });
+$('K').addEventListener('input', e => { S.K = +e.target.value; S.ms = makeMS(S.K, LEVEL); $('Ko').textContent = S.K; lastSlip.fill(-1);
+  if (!S.manual) select(S.preset); });
+$('A').addEventListener('input', e => { S.A = aFrom(+e.target.value); presetTargets(); showSliders(); });
+$('F').addEventListener('input', e => { S.f = fFrom(+e.target.value); showSliders(); });
+$('Q').addEventListener('change', e => { S.quant = e.target.checked; });
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (k >= '1' && k <= '4') { select(+k); e.preventDefault(); }
+  else if (k === ' ') { setPause(!paused); e.preventDefault(); }
+  else if ((k === 'ArrowLeft' || k === 'ArrowRight') && !(e.target instanceof HTMLInputElement)) {
+    goManual(); const lim = CM.geom ? CM.geom.T * 1.1 / CM.geom.s : 300;
+    S.target = Math.max(-lim, Math.min(lim, S.target + (k === 'ArrowRight' ? 1 : -1) * ENC * (e.shiftKey ? 20 : 1)));
+    e.preventDefault();
+  }
+  else if (k === 'q' || k === 'Q') { $('Q').checked = !$('Q').checked; S.quant = $('Q').checked; }
+  else if (k === 'r' || k === 'R') select(S.manual ? 1 : S.preset);
+});
+// pointer drag on the bar
+let drag = false;
+const cm = $('cm');
+cm.addEventListener('pointerdown', e => {
+  const g = CM.geom; if (!g) return;
+  const r = cm.getBoundingClientRect(), px = e.clientX - r.left, barX = g.bx0 + S.xMeas * g.s;
+  if (Math.abs(px - barX) < 28) { drag = true; cm.setPointerCapture(e.pointerId); goManual(); e.preventDefault(); }
+});
+cm.addEventListener('pointermove', e => {
+  const g = CM.geom; if (!g) return;
+  const r = cm.getBoundingClientRect(), px = e.clientX - r.left;
+  if (drag) { const lim = g.T * 1.1 / g.s; S.target = Math.max(-lim, Math.min(lim, (px - g.bx0) / g.s)); }
+  else cm.style.cursor = Math.abs(px - (g.bx0 + S.xMeas * g.s)) < 28 ? 'ew-resize' : 'default';
+});
+const endDrag = () => { drag = false; };
+cm.addEventListener('pointerup', endDrag); cm.addEventListener('pointercancel', endDrag);
+
+function readout() {
+  $('rm').textContent = fmt(S.fMS); $('rc').textContent = fmt(S.fC);
+  let n = 0; const K = S.ms.d.length;
+  for (let k = 0; k < K; k++) if (lastSlip[k] >= 0 && S.t - lastSlip[k] < 0.08) n++;
+  $('rn').textContent = n + ' of ' + K;
+  $('mode').textContent = (paused ? 'paused · ' : '') + (S.manual ? 'manual (bar dragged)' : '');
+}
+
+function drawAll() { CM.ready = CF.ready = CT.ready = true; drawMech(); drawFx(); drawTime(); }
+function advance() {
+  simStep(S, Math.random);
+  xs[head] = S.xMeas; fm[head] = S.fMS; fc[head] = S.fC; head = (head + 1) % CAP; if (count < CAP) count++;
+  for (let k = 0; k < S.ms.d.length; k++) if (S.ms.slip[k]) lastSlip[k] = S.t;
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!paused) {
+    acc += dt;
+    while (acc >= DT) { acc -= DT; advance(); }
+    const a = 1 - Math.exp(-dt / 0.25);
+    if (!S.manual) {
+      view.xrM += (tgt.xrM - view.xrM) * a;
+      const fT = S.preset === 3 ? 26 : S.A * 1.18;
+      view.xrF += (fT - view.xrF) * a; view.xrT += (fT - view.xrT) * a;
+    } else if (CM.geom) {
+      const fT = CM.geom.T * 1.1 / CM.geom.s * 1.05;
+      view.xrF += (fT - view.xrF) * a; view.xrT += (fT - view.xrT) * a;
+    }
+  }
+  drawAll();
+  if (frameNo++ % 6 === 0) readout();
+  requestAnimationFrame(frame);
+}
+const hp = +((location.hash.match(/p=(\d)/) || [])[1] || 1);
+select(hp >= 1 && hp <= 4 ? hp : 1);
+for (let i = Math.round(+((location.hash.match(/t=([\d.]+)/) || [])[1] || 0) / DT); i > 0; i--) advance();
+requestAnimationFrame(frame);
+</script>

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Contact lab</title>
+<style>
+:root { --bg: #FFFFFF; --ink: #14202E; --muted: #55606E; --line: #D8DCE1; --soft: #F3F4F6;
+  --blue: #0072B2; --orange: #D55E00; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 19px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; padding: 18px 24px 32px; }
+h1 { font-size: 30px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 0 0 14px; font-size: 19px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 14px; }
+.grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.grp > span { color: var(--muted); margin-right: 4px; }
+button { font: inherit; font-size: 19px; color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink);
+  border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+button:hover { background: var(--soft); }
+button.on { background: var(--ink); color: #fff; }
+button.act { font-weight: 600; }
+kbd { font: 15px/1 Menlo, monospace; border: 1px solid currentColor; border-radius: 3px; padding: 1px 4px; margin-left: 6px; opacity: 0.7; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; }
+.plots canvas { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+#cF { height: 400px; margin-bottom: 12px; }
+#cX { height: 260px; }
+.side { display: flex; flex-direction: column; gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+.tile .lab { color: var(--muted); font-size: 18px; }
+.tile .val { font-size: 38px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tile .val small { font-size: 20px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.tile .prev { font-size: 18px; color: var(--muted); min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.verdict { border: 2px solid var(--ink); border-radius: 6px; padding: 10px 14px; font-size: 22px; font-weight: 600; }
+.verdict .why { font-size: 18px; font-weight: 400; margin-top: 2px; }
+.verdict.bad { background: var(--ink); color: #fff; }
+.ctrls { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 24px; margin-top: 18px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px 12px; margin: 0; }
+legend { font-weight: 600; padding: 0 6px; }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 6px; }
+.row output { font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
+.row input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--ink); height: 26px; }
+label.tg { display: flex; gap: 10px; align-items: center; margin-top: 8px; cursor: pointer; }
+label.tg input { width: 22px; height: 22px; accent-color: var(--ink); margin: 0; }
+details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+details p, details li { font-size: 18px; max-width: 70em; }
+code, .eq { font: 17px/1.5 Menlo, Consolas, monospace; }
+.eq { display: block; background: var(--soft); padding: 8px 12px; border-radius: 6px; white-space: pre-wrap; }
+@media (max-width: 1000px) { .main { grid-template-columns: 1fr; } #cF { height: 320px; } #cX { height: 220px; } body { padding: 12px 16px; } }
+</style>
+<h1>Contact lab: why delay and filters make a wall feel soft</h1>
+<p class="sub">One axis of the leader-follower pair at 500 Hz. The hand drives the leader into a wall that only the follower touches.</p>
+<div class="bar">
+  <div class="grp"><button id="bTap" class="act">Tap<kbd>t</kbd></button><button id="bPress" class="act">Press and hold<kbd>p</kbd></button><button id="bReset">Reset<kbd>r</kbd></button></div>
+  <div class="grp"><span>Speed</span><button id="sp1" class="on">Real time</button><button id="sp4">Slow ×¼</button></div>
+  <div class="grp"><span>Window</span><button id="w05" class="on">0.5 s</button><button id="w2">2 s</button></div>
+</div>
+<div class="bar"><div class="grp" id="presets"><span>Presets</span></div></div>
+<div class="main">
+  <div class="plots"><canvas id="cF"></canvas><canvas id="cX"></canvas></div>
+  <div class="side">
+    <div class="tile"><div class="lab">Rendered stiffness in the press</div><div class="val" id="vK">–</div><div class="prev" id="pK"></div></div>
+    <div class="tile"><div class="lab">Hand stops after contact</div><div class="val" id="vS">–</div><div class="prev" id="pS"></div></div>
+    <div class="tile"><div class="lab">Leader goes on past contact</div><div class="val" id="vG">–</div><div class="prev" id="pG"></div></div>
+    <div class="tile"><div class="lab">Rate-hardness (Lawrence 2000)</div><div class="val" id="vR">–</div><div class="prev" id="pR"></div></div>
+    <div class="verdict" id="verd">–<div class="why"></div></div>
+  </div>
+</div>
+<div class="ctrls" id="ctrls"></div>
+<details>
+<summary>Model</summary>
+<p>A reduced, one-axis model along the press direction. It is meant to be qualitatively faithful, not calibrated: the
+numbers land in the range measured on the arms, not on them. The wall is at x = 0.</p>
+<span class="eq">Hand     F_h = K_h (x_d − x_L) + B_h (ẋ_d − ẋ_L) + F_v      x_d moves at the approach speed;
+         F_v is the operator's own speed control, held from the first touch (no reaction inside 150 ms)
+Leader   m_L ẍ_L = F_h + u_L − (1 − s_L) f(ẋ_L)          f(v) = b v + F_c tanh(v / 3 mm/s)
+Follower m_F ẍ_F = u_F − (1 − s) f(ẋ_F) − F_g        F_g = k_s (x_F − x_t) + c_s (ẋ_F − ẋ_t)  (give past the encoders)
+Tool     m_d ẍ_t = F_g − F_w                       F_w = max(0, k_w x_t + b_w ẋ_t) when x_t > 0  (the sensor reads F_w)
+
+Every 2 ms (torque applied one cycle later):
+u_L = κ(c)[K_p e_L + K_d Δe_L / T] − g·C[F_w(t − τ_f)] + tick + vibration
+u_F = κ(c)[K_p e_F + K_d Δe_F / T] + g·LP₂₅LP₅₀[F_h](t − τ_l)
+e_L = x_F(t − τ_l) + a·ẋ_F(t − τ_l) − x_L      a = min(τ_l, 6 ms) with the aged reference, else 0
+κ(c) = 1 + c with contact gains ×2;  c rises 0 → 1 as |F_w| goes 2 → 6 N (0.2 s up, 0.5 s down)
+s_L = s (1 − c) with friction fade in contact
+
+C:  cap 60 N, slew 2000 N/s, then a first-order low-pass; τ_f is the whole sensor-to-motor path.
+Hit gate: for 24 ms after a mark (F_w &gt; 8 N) the cap is 150 N and the slew 20000 N/s, and the gripper's
+          momentum is put back as g·m_d·v over 6 ms.
+Model estimate (sensorless): the follower's own estimate LP₂₅LP₅₀ rad/s [F_w] replaces the sensor.
+Tick:      −A e^(−t / 6 ms) cos(2π·100 Hz·t) for 40 ms after a mark,  A = min(10 N, 30 N s/m · v)
+Vibration: −HP₈₀(HP₈₀(F_w)), 0.5 N gate, ≤ 10 N.</span>
+<p>Fixed values: m_L 1.2 kg (hand included), m_F 1.2 kg, m_d 0.7 kg, k_s 7 kN/m, K_p 1 kN/m, K_d 8 N s/m, b 5 N s/m,
+F_c 2 N, b_w 50 N s/m. Plants integrated at 0.1 ms. Statics: F = K_p e / (1 − g), so the gain sets the wall, and the
+give past the encoders (k_s) caps it.</p>
+<ul>
+<li><b>Force at the hand</b> is what the leader's motors and friction push back on the hand with.</li>
+<li><b>Rendered stiffness</b>: force at the hand over the leader's travel past its position at contact, 0.9-1.3 s into a press.</li>
+<li><b>Hand stops</b>: time from contact until the leader's speed is under a tenth of the approach speed.</li>
+<li><b>Rate-hardness</b>: the largest mean force rate at the hand 4-30 ms after contact, over the approach speed.</li>
+<li><b>Verdict</b>: wall-force swing in 100 ms windows while the hand pushes; frequency from the autocorrelation.</li>
+</ul>
+</details>
+<script>
+/*SIM-BEGIN*/
+var T = 0.002, NSUB = 20, H = T / NSUB, X0 = -0.40;
+function simDefaults() {
+  return {
+    vApp: 0.3, Kh: 300, Bh: 6, mL: 1.2,
+    mF: 1.2, md: 0.7, ks: 7000, cs: 10,
+    bv: 5, Fc: 2, share: 0.7, fade: false,
+    Kp: 1000, Kd: 8, link: 2, aged: true,
+    kw: 20000, bw: 50,
+    g: 0.7, src: 'sensor', fdelay: 6, lp: true, lpHz: 40, limits: true, gate: false,
+    cgain: false, tick: false, vib: false, vibGain: 1, vibBound: 10
+  };
+}
+function Ring(n) { this.b = new Float64Array(n); this.n = n; this.k = 0; }
+Ring.prototype.push = function (v) { this.b[this.k % this.n] = v; this.k++; };
+Ring.prototype.at = function (dTicks) {
+  if (this.k === 0) return 0;
+  var maxD = Math.min(this.k, this.n) - 1;
+  if (dTicks > maxD) dTicks = maxD; if (dTicks < 0) dTicks = 0;
+  var i = Math.floor(dTicks), f = dTicks - i, n = this.n, k = this.k;
+  var v0 = this.b[(k - 1 - i + n * 4) % n];
+  if (f === 0 || i + 1 > maxD) return v0;
+  var v1 = this.b[(k - 2 - i + n * 4) % n];
+  return v0 * (1 - f) + v1 * f;
+};
+function Biquad(fc, fs, hp) {
+  var w = 2 * Math.PI * fc / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+  if (hp) { this.b0 = (1 + c) / 2 / a0; this.b1 = -(1 + c) / a0; }
+  else { this.b0 = (1 - c) / 2 / a0; this.b1 = (1 - c) / a0; }
+  this.b2 = this.b0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0;
+  this.x1 = this.x2 = this.y1 = this.y2 = 0;
+}
+Biquad.prototype.f = function (x) {
+  var y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+  this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y;
+};
+function clamp(x, a) { return x > a ? a : (x < -a ? -a : x); }
+function Sim(P) { this.P = P; this.reset(); }
+Sim.prototype.reset = function () {
+  this.t = 0; this.k = 0;
+  this.xL = X0; this.vL = 0; this.xF = X0; this.vF = 0; this.xt = X0; this.vt = 0;
+  this.xd = X0; this.vd = 0; this.Fv = 0; this.mode = 'idle'; this.phase = 'rest'; this.phT = 0;
+  this.uLa = 0; this.uFa = 0; this.uLn = 0; this.uFn = 0; this.uLp = 0; this.uFp = 0; this.shL = this.P.share; this.cur = { uT: 0, uV: 0, uC: 0 };
+  var N = 256;
+  this.hxL = new Ring(N); this.hvL = new Ring(N); this.hxF = new Ring(N); this.hvF = new Ring(N);
+  this.hFs = new Ring(N); this.hFm = new Ring(N); this.hVb = new Ring(N); this.hFh = new Ring(N); this.hc = new Ring(N);
+  this.lpA = 0; this.lpB = 0; this.hA = 0; this.hB = 0;
+  this.hp1 = new Biquad(80, 500, true); this.hp2 = new Biquad(80, 500, true);
+  this.c = 0; this.eL = 0; this.eF = 0; this.yS = 0; this.yL = 0;
+  this.armed = true; this.mark = -1; this.tickA = 0; this.FsPrev = 0; this.FfAvg = 0; this.FdAvg = 0;
+  this.t0 = -1; this.tRet = -1; this.rec = { t: [], Fw: [], Ff: [], xL: [], xF: [], xt: [], xd: [], vL: [], uT: [], uV: [], uC: [] };
+};
+Sim.prototype.start = function (mode) {
+  this.reset(); this.mode = mode; this.phase = 'approach'; this.phT = 0;
+  // reach first, off screen, so the hand arrives at a steady speed
+  while (this.xL < -0.045 && this.k < 5000) this.tick();
+};
+Sim.prototype.intent = function (dt) {
+  var P = this.P, now = this.t;
+  if (this.phase === 'approach') {
+    this.phT += dt; var Tr = 0.3, s = this.phT < Tr ? 0.5 * (1 - Math.cos(Math.PI * this.phT / Tr)) : 1;
+    this.vd = P.vApp * s; this.xd += this.vd * dt;
+    var stop = this.mode === 'tap' ? (this.t0 >= 0 && now >= this.t0 + 0.03) : this.xd >= 0.06;
+    if (this.mode === 'tap' && this.t0 < 0 && this.xd > 0.08) stop = true;
+    if (stop) { this.phase = 'hold'; this.phT = 0; this.vd = 0; }
+  } else if (this.phase === 'hold') {
+    this.phT += dt; this.vd = 0;
+    var hold = this.mode === 'tap' ? 0.25 : 1.8;
+    if ((this.t0 >= 0 && now >= this.t0 + hold) || this.phT > 2) { this.phase = 'retract'; this.tRet = now; }
+  } else if (this.phase === 'retract') {
+    this.vd = -0.15; this.xd += this.vd * dt;
+    if (this.xd <= X0) { this.xd = X0; this.vd = 0; this.Fv = 0; this.phase = 'rest'; }
+  } else { this.vd = 0; }
+};
+Sim.prototype.control = function () {
+  var P = this.P, Td = 1 / T;
+  var FsMeas = this.FsPrev;
+  // follower-side signals
+  this.lpA += (1 - Math.exp(-50 * T)) * (FsMeas - this.lpA);
+  this.lpB += (1 - Math.exp(-25 * T)) * (this.lpA - this.lpB);
+  var v = this.hp2.f(this.hp1.f(FsMeas)); if (Math.abs(v) < 0.5) v = 0;
+  this.hA += (1 - Math.exp(-50 * T)) * (this.FdAvg - this.hA);
+  this.hB += (1 - Math.exp(-25 * T)) * (this.hA - this.hB);
+  var s = (Math.abs(FsMeas) - 2) / 4; s = s < 0 ? 0 : (s > 1 ? 1 : s);
+  var tgt = s * s * (3 - 2 * s);
+  if (tgt > this.c) this.c = Math.min(tgt, this.c + T / 0.2); else this.c = Math.max(tgt, this.c - T / 0.5);
+  this.hxL.push(this.xL); this.hvL.push(this.vL); this.hxF.push(this.xF); this.hvF.push(this.vF);
+  this.hFs.push(FsMeas); this.hFm.push(this.lpB); this.hVb.push(v); this.hFh.push(this.hB); this.hc.push(this.c);
+  var dl = P.link / 1000 / T, age = P.aged ? Math.min(P.link, 6) / 1000 : 0;
+  var cg = P.cgain ? 2 : 1;
+  // leader
+  var cL = this.hc.at(dl), kL = 1 + cL * (cg - 1);
+  var eL = this.hxF.at(dl) + age * this.hvF.at(dl) - this.xL;
+  var uPD = kL * (P.Kp * eL + P.Kd * (eL - this.eL) * Td); this.eL = eL;
+  var df = Math.max(0, P.fdelay / 1000 - 2 * T) / T;
+  var raw = (P.src === 'model' ? this.hFm : this.hFs).at(df);
+  var rawS = this.hFs.at(df);
+  var marked = false;
+  if (this.armed && rawS > 8) { this.armed = false; this.mark = this.k; this.tickA = Math.min(10, 30 * Math.abs(this.vL)); this.vMark = Math.max(0, this.hvF.at(df)); marked = true; }
+  if (!this.armed && rawS < 2 && this.k - this.mark > 50) this.armed = true;
+  var gateOn = P.gate && this.mark >= 0 && (this.k - this.mark) * T < 0.024;
+  var y = raw;
+  if (P.limits && P.src !== 'model') {
+    var cap = gateOn ? 150 : 60, sl = (gateOn ? 20000 : 2000) * T;
+    y = clamp(y, cap); this.yS += clamp(y - this.yS, sl); y = this.yS;
+  } else this.yS = y;
+  if (P.lp) this.yL += (1 - Math.exp(-2 * Math.PI * P.lpHz * T)) * (y - this.yL); else this.yL = y;
+  var uC = -P.g * this.yL;
+  if (gateOn && (this.k - this.mark) * T < 0.006) uC -= P.g * P.md * this.vMark / 0.006;
+  var uT = 0;
+  if (P.tick && this.mark >= 0) {
+    var tau = (this.k - this.mark) * T;
+    if (tau < 0.04) uT = -this.tickA * Math.exp(-tau / 0.006) * Math.cos(2 * Math.PI * 100 * tau);
+  }
+  var uV = P.vib ? -clamp(P.vibGain * this.hVb.at(df), P.vibBound) : 0;
+  this.uLn = clamp(uPD + uC + uT + uV, 200);
+  this.shL = P.share * (1 - (P.fade ? cL : 0));
+  this.cur = { uT: uT, uV: uV, uC: uC };
+  // follower
+  var kF = 1 + this.c * (cg - 1);
+  var eF = this.hxL.at(dl) + age * this.hvL.at(dl) - this.xF;
+  var uPDF = kF * (P.Kp * eF + P.Kd * (eF - this.eF) * Td); this.eF = eF;
+  this.uFn = clamp(uPDF + P.g * this.hFh.at(dl), 300);
+};
+Sim.prototype.tick = function () {
+  var P = this.P;
+  this.control();
+  this.uLa = this.uLn; this.uFa = this.uFn; // computed at t_k, applied from here: plus the one-cycle hold below
+  var Ffs = 0, Fds = 0, Fw = 0;
+  for (var i = 0; i < NSUB; i++) {
+    this.intent(H);
+    // the operator's own speed control; it cannot react inside the contact, so it is held from the first touch
+    if (this.t0 < 0 && this.phase !== 'rest') this.Fv = 40 * (this.vd - this.vL);
+    else if (this.phase === 'retract' || this.phase === 'rest') this.Fv *= 0.9995;
+    var Fd = P.Kh * (this.xd - this.xL) + P.Bh * (this.vd - this.vL) + this.Fv;
+    var fL = (1 - this.shL) * (P.bv * this.vL + P.Fc * Math.tanh(this.vL / 0.003));
+    var aL = (Fd + this.uLp - fL) / P.mL;
+    Ffs += fL - this.uLp; Fds += Fd;
+    var Fs = P.ks * (this.xF - this.xt) + P.cs * (this.vF - this.vt);
+    Fw = this.xt > 0 ? Math.max(0, P.kw * this.xt + P.bw * this.vt) : 0;
+    var fF = (1 - P.share) * (P.bv * this.vF + P.Fc * Math.tanh(this.vF / 0.003));
+    var aF = (this.uFp - fF - Fs) / P.mF, at = (Fs - Fw) / P.md;
+    this.vL += aL * H; this.xL += this.vL * H;
+    this.vF += aF * H; this.xF += this.vF * H;
+    this.vt += at * H; this.xt += this.vt * H;
+    this.t += H;
+    if (this.t0 < 0 && this.xt > 0 && this.mode !== 'idle') this.t0 = this.t;
+  }
+  // the torque computed this cycle reaches the motors at the next cycle (sample to torque about one period)
+  this.uLp = this.uLa; this.uFp = this.uFa;
+  this.k++;
+  this.FfAvg = Ffs / NSUB; this.FdAvg = Fds / NSUB;
+  Fw = this.xt > 0 ? Math.max(0, P.kw * this.xt + P.bw * this.vt) : 0;
+  this.FsPrev = Fw;
+  var r = this.rec;
+  if (r.t.length < 12000) {
+    r.t.push(this.t); r.Fw.push(Fw); r.Ff.push(this.FfAvg); r.xL.push(this.xL); r.xF.push(this.xF);
+    r.xt.push(this.xt); r.xd.push(this.xd); r.vL.push(this.vL);
+    r.uT.push(this.cur.uT); r.uV.push(this.cur.uV); r.uC.push(this.cur.uC);
+  }
+};
+function analyse(sim) {
+  var r = sim.rec, t0 = sim.t0, out = { contact: t0 >= 0 };
+  if (t0 < 0) return out;
+  var n = r.t.length, i0 = 0; while (i0 < n && r.t[i0] < t0) i0++;
+  if (i0 < 2 || i0 >= n - 5) return out;
+  var v0 = r.vL[i0 - 1]; out.vApp = v0;
+  var xc = r.xL[i0 - 1], F0 = r.Ff[i0 - 1];
+  var i, mx = -1e9, stop = -1, rate = 0, pw = 0, pf = 0;
+  var iEnd = sim.tRet > 0 ? sim.tRet : 1e9;
+  for (i = i0; i < n && r.t[i] - t0 < 0.4; i++) {
+    if (r.xL[i] > mx) mx = r.xL[i];
+    if (stop < 0 && r.vL[i] <= 0.1 * v0) stop = r.t[i] - t0;
+    var dt = r.t[i] - t0;
+    if (dt >= 0.004 && dt <= 0.03) { var q = (r.Ff[i] - F0) / dt / v0; if (q > rate) rate = q; }
+    if (r.Fw[i] > pw) pw = r.Fw[i]; if (r.Ff[i] > pf) pf = r.Ff[i];
+  }
+  out.stopMs = stop >= 0 ? stop * 1000 : null;
+  out.goesOnMm = (mx - xc) * 1000; out.goesOnMs = (mx - xc) / v0 * 1000;
+  out.rateK = rate; out.peakW = pw; out.peakF = pf;
+  // stiffness in a press: secant over the held part
+  if (sim.mode === 'press') {
+    var sF = 0, sX = 0, m = 0;
+    for (i = i0; i < n; i++) { var d = r.t[i] - t0; if (d > 0.9 && d < 1.3 && r.t[i] < iEnd) { sF += r.Ff[i]; sX += r.xL[i] - xc; m++; } }
+    if (m > 20 && sX > 0) out.Kpress = sF / sX;
+  }
+  // oscillation check on the wall force while the hand still pushes: amplitude in 100 ms windows
+  var tEnd = Math.min(r.t[n - 1], iEnd), W = 50, amps = [], bnc = [];
+  for (var w = i0; w + W <= n && r.t[w + W - 1] <= tEnd; w += W) {
+    var lo = 1e9, hi = -1e9, z = false;
+    for (i = w; i < w + W; i++) { if (r.Fw[i] < lo) lo = r.Fw[i]; if (r.Fw[i] > hi) hi = r.Fw[i]; if (r.Fw[i] <= 0) z = true; }
+    amps.push((hi - lo) / 2); bnc.push(z);
+  }
+  out.verdict = 'stable'; out.freq = null; out.settleMs = null;
+  var na = amps.length;
+  if (na >= 2) {
+    var last = Math.max(amps[na - 1], na > 2 ? amps[na - 2] : 0), early = 0;
+    for (i = 1; i < Math.min(na, 4); i++) early = Math.max(early, amps[i]);
+    var settle = 0; for (i = 0; i < na; i++) if (amps[i] > 2) settle = (i + 1) * W * T;
+    var bounceLate = na > 3 && (bnc[na - 1] || bnc[na - 2]);
+    if (na >= 5 && last > 4 && (last >= 0.8 * early || bounceLate)) out.verdict = last > 1.2 * early || bounceLate ? 'growing' : 'sustained';
+    else if (settle > 0.15) out.verdict = 'rings';
+    out.settleMs = settle * 1000;
+    // frequency: autocorrelation of the wall force over the last 0.6 s (or the ringing part)
+    var e1 = Math.min(n, i0 + na * W), s1 = Math.max(i0 + W, e1 - 300);
+    if (out.verdict === 'rings') { e1 = Math.min(n, i0 + Math.round(settle / T) + W); s1 = i0 + 10; }
+    if (e1 - s1 > 60) {
+      var mu = 0; for (i = s1; i < e1; i++) mu += r.Fw[i]; mu /= (e1 - s1);
+      var best = 0, bl = -1, prev = 1, rising = false, c0 = 0;
+      for (i = s1; i < e1; i++) c0 += (r.Fw[i] - mu) * (r.Fw[i] - mu);
+      for (var L = 10; L < Math.min(250, (e1 - s1) / 2); L++) {
+        var cc = 0; for (i = s1; i + L < e1; i++) cc += (r.Fw[i] - mu) * (r.Fw[i + L] - mu);
+        cc /= c0 || 1;
+        if (cc > prev) rising = true;
+        if (rising && cc < prev && prev > 0.2) { bl = L - 1; break; }
+        prev = cc;
+      }
+      if (bl > 0) out.freq = 1 / (bl * T);
+    }
+  }
+  var bounce = false;
+  for (i = i0; i < n; i++) if (r.t[i] > t0 + 0.1 && r.t[i] <= tEnd && r.Fw[i] <= 0) { bounce = true; break; }
+  out.bounce = bounce;
+  var rc = 0; for (i = i0 + 1; i < n && r.t[i] <= tEnd; i++) if (r.Fw[i] > 0 && r.Fw[i - 1] <= 0) rc++;
+  out.recontacts = rc;
+  if (sim.mode === 'tap' && out.verdict !== 'growing') out.verdict = rc >= 3 ? 'bounces' : 'tap';
+  return out;
+}
+var PRESETS = [
+  { name: 'Position-position (2020)', p: { g: 0, link: 2, aged: false, src: 'sensor', fdelay: 6, lp: false, limits: false, gate: false, cgain: false, fade: false, tick: false, vib: false, share: 0.7 } },
+  { name: 'Sensorless 4C, g 0.5 (2025)', p: { g: 0.5, link: 2, aged: true, src: 'model', fdelay: 6, lp: false, limits: false, gate: false, cgain: false, fade: false, tick: false, vib: false, share: 0.7 } },
+  { name: 'Old sensor path 60 ms', p: { g: 0.7, link: 2, aged: true, src: 'sensor', fdelay: 60, lp: true, limits: true, gate: false, cgain: false, fade: false, tick: false, vib: false, share: 0.7 } },
+  { name: 'Today: 6 ms, gate, gains x2, tick', p: { g: 0.7, link: 2, aged: true, src: 'sensor', fdelay: 6, lp: true, limits: true, gate: true, cgain: true, fade: true, tick: true, vib: true, share: 0.7 } },
+  { name: 'Too much: g 0.9', p: { g: 0.9, link: 2, aged: true, src: 'sensor', fdelay: 6, lp: true, limits: true, gate: true, cgain: true, fade: true, tick: true, vib: true, share: 0.7 } }
+];
+/*SIM-END*/
+
+// ---------- page ----------
+var C = { ink: '#14202E', muted: '#55606E', line: '#D8DCE1', blue: '#0072B2', orange: '#D55E00', ghost: 'rgba(20,32,46,0.28)' };
+var P = simDefaults(), sim = new Sim(P), presetIdx = 3, speed = 1, span = 0.5, ghost = null, lastA = null, prevA = null, acc = 0, running = false;
+var $ = function (id) { return document.getElementById(id); };
+var CTRL = [
+  { g: 'Hand', items: [
+    { k: 'vApp', l: 'Approach speed', min: 0.05, max: 0.8, st: 0.01, u: 'm/s', d: 2 },
+    { k: 'Kh', l: 'Hand stiffness', min: 50, max: 1500, st: 10, u: 'N/m', d: 0 },
+    { k: 'Bh', l: 'Hand damping', min: 0, max: 30, st: 0.5, u: 'N s/m', d: 1 }] },
+  { g: 'Link and coupling', items: [
+    { k: 'link', l: 'Link delay, one way', min: 0, max: 30, st: 0.5, u: 'ms', d: 1 },
+    { k: 'aged', l: 'Aged reference (q + age·dq)', t: 1 },
+    { k: 'cgain', l: 'Contact gains ×2 in contact', t: 1 },
+    { k: 'share', l: 'Friction compensated', min: 0, max: 1, st: 0.05, u: '', d: 2 },
+    { k: 'fade', l: 'Friction fade in contact', t: 1 }] },
+  { g: 'Force channel to the leader', items: [
+    { k: 'g', l: 'Force gain g', min: 0, max: 1, st: 0.05, u: '', d: 2 },
+    { k: 'fdelay', l: 'Path delay (6 = transport floor)', min: 6, max: 60, st: 1, u: 'ms', d: 0 },
+    { k: 'src', l: 'Model estimate instead of sensor', t: 1, on: 'model', off: 'sensor' },
+    { k: 'limits', l: 'Protection limits (60 N, 2000 N/s)', t: 1 },
+    { k: 'lp', l: 'Low-pass on', t: 1 },
+    { k: 'lpHz', l: 'Low-pass cutoff', min: 5, max: 100, st: 1, u: 'Hz', d: 0 }] },
+  { g: 'Contact', items: [
+    { k: 'kw', l: 'Wall stiffness', min: 2000, max: 100000, st: 1000, u: 'kN/m', d: 0, sc: 0.001 },
+    { k: 'gate', l: 'Hit gate (+ gripper stop)', t: 1 },
+    { k: 'tick', l: 'Event tick (100 Hz, 6 ms)', t: 1 },
+    { k: 'vib', l: 'Vibration channel (above 80 Hz)', t: 1 }] }
+];
+var inputs = {};
+function buildControls() {
+  var box = $('ctrls');
+  CTRL.forEach(function (grp) {
+    var fs = document.createElement('fieldset'), lg = document.createElement('legend');
+    lg.textContent = grp.g; fs.appendChild(lg);
+    grp.items.forEach(function (it) {
+      if (it.t) {
+        var lab = document.createElement('label'); lab.className = 'tg';
+        var cb = document.createElement('input'); cb.type = 'checkbox';
+        cb.onchange = function () { P[it.k] = it.on ? (cb.checked ? it.on : it.off) : cb.checked; custom(); };
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(it.l)); fs.appendChild(lab);
+        inputs[it.k] = { it: it, el: cb };
+      } else {
+        var row = document.createElement('div'); row.className = 'row';
+        var sp = document.createElement('span'); sp.textContent = it.l;
+        var out = document.createElement('output');
+        var r = document.createElement('input'); r.type = 'range'; r.min = it.min; r.max = it.max; r.step = it.st;
+        r.setAttribute('aria-label', it.l);
+        r.oninput = function () { P[it.k] = +r.value; show(); custom(); };
+        var show = function () { out.textContent = (P[it.k] * (it.sc || 1)).toFixed(it.d) + (it.u ? ' ' + it.u : ''); };
+        row.appendChild(sp); row.appendChild(out); row.appendChild(r); fs.appendChild(row);
+        inputs[it.k] = { it: it, el: r, show: show };
+      }
+    });
+    box.appendChild(fs);
+  });
+}
+function syncControls() {
+  for (var k in inputs) {
+    var o = inputs[k];
+    if (o.it.t) o.el.checked = o.it.on ? P[k] === o.it.on : !!P[k];
+    else { o.el.value = P[k]; o.show(); }
+  }
+}
+function custom() { presetIdx = -1; markPresets(); }
+function markPresets() {
+  var bs = document.querySelectorAll('#presets button');
+  for (var i = 0; i < bs.length; i++) bs[i].className = i === presetIdx ? 'on' : '';
+}
+function applyPreset(i) {
+  var d = simDefaults(), p = PRESETS[i].p, k;
+  for (k in d) P[k] = d[k];
+  for (k in p) P[k] = p[k];
+  presetIdx = i; markPresets(); syncControls();
+}
+function label() { return presetIdx >= 0 ? PRESETS[presetIdx].name : 'custom settings'; }
+function startRun(mode) {
+  if (sim.t0 >= 0 && lastA) {
+    ghost = snapshot(); prevA = lastA; prevA.name = sim.label;
+  }
+  sim.start(mode); sim.label = label(); lastA = null; running = true;
+  setSpan(mode === 'press' ? 2 : 0.5);
+}
+function snapshot() {
+  var r = sim.rec, g = { t: [], Ff: [], Fw: [], xL: [], name: sim.label };
+  for (var i = 0; i < r.t.length; i++) {
+    var tt = r.t[i] - sim.t0; if (tt < -0.15 || tt > 2.1) continue;
+    g.t.push(tt); g.Ff.push(r.Ff[i]); g.Fw.push(r.Fw[i]); g.xL.push(r.xL[i]);
+  }
+  return g;
+}
+function resetAll() { sim.reset(); ghost = null; lastA = null; prevA = null; running = false; render(); readouts(); }
+function setSpan(s) { span = s; $('w05').className = s === 0.5 ? 'on' : ''; $('w2').className = s === 2 ? 'on' : ''; }
+function setSpeed(s) { speed = s; $('sp1').className = s === 1 ? 'on' : ''; $('sp4').className = s === 0.25 ? 'on' : ''; }
+
+// ---------- plotting ----------
+function nice(lo, hi, n) {
+  var r = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(r))), m = r / p;
+  var s = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, out = [];
+  for (var v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(Math.abs(v) < 1e-9 ? 0 : v);
+  return out;
+}
+function setup(cv) {
+  var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx: ctx, w: w, h: h };
+}
+function plot(cv, o) {
+  var s = setup(cv), ctx = s.ctx, L = 70, R = 18, Tp = 44, B = 50, W = s.w - L - R, Hh = s.h - Tp - B;
+  var X = function (x) { return L + (x - o.x0) / (o.x1 - o.x0) * W; };
+  var Y = function (y) { return Tp + (1 - (y - o.y0) / (o.y1 - o.y0)) * Hh; };
+  ctx.font = '18px Helvetica Neue, Helvetica, Arial, sans-serif'; ctx.lineWidth = 1;
+  ctx.strokeStyle = C.line; ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  nice(o.y0, o.y1, 5).forEach(function (v) {
+    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + W, Y(v)); ctx.stroke(); ctx.fillText(String(+v.toFixed(3)), L - 8, Y(v));
+  });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  nice(o.x0 * 1000, o.x1 * 1000, 8).forEach(function (v) { ctx.fillText(String(v), X(v / 1000), Tp + Hh + 8); });
+  ctx.fillText(o.xl, L + W / 2, Tp + Hh + 28);
+  ctx.save(); ctx.translate(18, Tp + Hh / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.yl, 0, -8); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tp, W, Hh); ctx.clip();
+  (o.hl || []).forEach(function (h) {
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.setLineDash(h.dash || []);
+    ctx.beginPath(); ctx.moveTo(L, Y(h.y)); ctx.lineTo(L + W, Y(h.y)); ctx.stroke(); ctx.setLineDash([]);
+  });
+  (o.vl || []).forEach(function (v) {
+    ctx.strokeStyle = v.c || C.ink; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(X(v.x), Tp); ctx.lineTo(X(v.x), Tp + Hh); ctx.stroke(); ctx.setLineDash([]);
+    if (v.t) { ctx.fillStyle = v.c || C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(v.t, X(v.x) + 6, Tp + 4 + (v.row || 0) * 22); }
+  });
+  o.s.forEach(function (sr) {
+    ctx.strokeStyle = sr.c; ctx.lineWidth = sr.w || 2.5; ctx.setLineDash(sr.dash || []); ctx.beginPath();
+    for (var i = 0; i < sr.x.length; i++) { var px = X(sr.x[i]), py = Y(sr.y[i]); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.restore();
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, Tp); ctx.lineTo(L, Tp + Hh); ctx.lineTo(L + W, Tp + Hh); ctx.stroke();
+  // legend
+  var lx = L, ly = 14; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  o.s.forEach(function (sr) {
+    if (!sr.n) return;
+    ctx.strokeStyle = sr.c; ctx.lineWidth = 3; ctx.setLineDash(sr.dash || []); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 26, ly); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = sr.c === C.ghost ? C.muted : sr.c; ctx.fillText(sr.n, lx + 32, ly); lx += 32 + ctx.measureText(sr.n).width + 22;
+  });
+}
+function render() {
+  var r = sim.rec, n = r.t.length, has = sim.t0 >= 0, ref, x0, x1;
+  if (has) { ref = sim.t0; x0 = -0.1; x1 = span - 0.1; }
+  else { ref = n ? r.t[n - 1] : 0; x0 = -span; x1 = 0; }
+  var t = [], Ff = [], Fw = [], xL = [], xF = [], xt = [];
+  for (var i = 0; i < n; i++) {
+    var tt = r.t[i] - ref; if (tt < x0 - 0.01 || tt > x1 + 0.01) continue;
+    t.push(tt); Ff.push(r.Ff[i]); Fw.push(r.Fw[i]); xL.push(r.xL[i] * 1000); xF.push(r.xF[i] * 1000); xt.push(r.xt[i] * 1000);
+  }
+  var fmax = 40, fmin = -5, xmax = 10, xmin = -10, j;
+  for (j = 0; j < t.length; j++) { fmax = Math.max(fmax, Ff[j], Fw[j]); fmin = Math.min(fmin, Ff[j]); xmax = Math.max(xmax, xL[j], xt[j]); xmin = Math.min(xmin, xL[j], xF[j]); }
+  var sF = [], sX = [], g = ghost;
+  if (g && has) {
+    var gt = [], gf = [], gx = [];
+    for (j = 0; j < g.t.length; j++) if (g.t[j] >= x0 && g.t[j] <= x1) { gt.push(g.t[j]); gf.push(g.Ff[j]); gx.push(g.xL[j] * 1000); fmax = Math.max(fmax, g.Ff[j]); xmax = Math.max(xmax, g.xL[j] * 1000); }
+    sF.push({ x: gt, y: gf, c: C.ghost, w: 2.5, n: 'previous: ' + g.name });
+    sX.push({ x: gt, y: gx, c: C.ghost, w: 2.5, n: 'previous leader' });
+  }
+  fmax = Math.min(fmax, 400); fmin = Math.max(fmin, -100);
+  sF.push({ x: t, y: Fw, c: C.blue, w: 2.5, n: 'force at the wall (sensor)' });
+  sF.push({ x: t, y: Ff, c: C.orange, w: 3, n: 'force at the hand' });
+  var vl = [], a = lastA;
+  if (has) {
+    vl.push({ x: 0, t: 'contact' });
+    if (a && a.stopMs != null) vl.push({ x: a.stopMs / 1000, t: 'hand stopped', c: C.orange, row: 1 });
+  }
+  plot($('cF'), { x0: x0, x1: x1, y0: fmin, y1: fmax * 1.08, s: sF, xl: has ? 'time from contact (ms)' : 'time (ms)', yl: 'force (N)', vl: vl });
+  sX.push({ x: t, y: xL, c: C.orange, w: 3, n: 'leader' });
+  sX.push({ x: t, y: xF, c: C.blue, w: 2.5, n: 'follower (encoders)' });
+  sX.push({ x: t, y: xt, c: C.blue, w: 2, dash: [6, 5], n: 'follower tool tip' });
+  var vx = [];
+  if (has) { vx.push({ x: 0 }); if (a && a.goesOnMm != null) vx.push({ x: 0, t: 'leader goes on ' + a.goesOnMm.toFixed(1) + ' mm', c: C.orange }); }
+  plot($('cX'), { x0: x0, x1: x1, y0: Math.max(xmin * 1.1, -40), y1: Math.min(xmax * 1.15, 120), s: sX, xl: has ? 'time from contact (ms)' : 'time (ms)', yl: 'position (mm)', hl: [{ y: 0 }], vl: vx });
+}
+function fmt(v, d) { return v == null || !isFinite(v) ? null : v.toFixed(d); }
+function setTile(id, v, unit, pv) {
+  $('v' + id).innerHTML = v == null ? '–' : v + '<small>' + unit + '</small>';
+  $('p' + id).textContent = pv == null ? '' : 'previous ' + pv + ' ' + unit;
+}
+function readouts() {
+  var a = lastA, p = prevA || {};
+  var K = a && a.verdict !== 'growing' && a.Kpress ? fmt(a.Kpress / 1000, 2) : null;
+  var pK = p.Kpress && p.verdict !== 'growing' ? fmt(p.Kpress / 1000, 2) : null;
+  setTile('K', K, 'kN/m', pK);
+  if (!K) $('vK').innerHTML = a && a.verdict === 'growing' ? 'unstable' : (a && sim.mode === 'tap' ? '<small>press and hold</small>' : '–');
+  setTile('S', a ? fmt(a.stopMs, 0) : null, 'ms', fmt(p.stopMs, 0));
+  setTile('G', a ? fmt(a.goesOnMm, 1) : null, 'mm', fmt(p.goesOnMm, 1));
+  setTile('R', a ? fmt(a.rateK / 1000, 1) : null, 'kN/m', p.rateK != null ? fmt(p.rateK / 1000, 1) : null);
+  var vd = $('verd'), txt = '–', why = '', bad = false;
+  if (a && a.verdict) {
+    var f = a.freq ? ' at ' + a.freq.toFixed(1) + ' Hz' : '';
+    if (a.verdict === 'growing') { txt = 'Growing oscillation' + f; why = 'The late force channel acts as a spring with negative damping.'; bad = true; }
+    else if (a.verdict === 'sustained') { txt = 'Sustained oscillation' + f; why = 'Damping only just covers the late channel.'; bad = true; }
+    else if (a.verdict === 'bounces') { txt = 'Bounces ' + a.recontacts + ' times'; why = 'The rebound is fed back.'; bad = true; }
+    else if (a.verdict === 'rings') { txt = 'Stable, rings' + f; why = 'Settles in about ' + (a.settleMs || 0).toFixed(0) + ' ms.'; }
+    else if (a.verdict === 'tap') { txt = 'Tap'; why = 'Press and hold to judge stability.'; }
+    else { txt = 'Stable'; why = a.settleMs > 0 ? 'Settles in about ' + a.settleMs.toFixed(0) + ' ms.' : 'No ringing.'; }
+  }
+  vd.className = 'verdict' + (bad ? ' bad' : '');
+  vd.innerHTML = txt + '<div class="why">' + why + '</div>';
+}
+var lastFrame = 0;
+function frame(ts) {
+  var dt = lastFrame ? Math.min(0.05, (ts - lastFrame) / 1000) : 0; lastFrame = ts;
+  if (running) {
+    acc += dt * speed / T;
+    var nt = Math.floor(acc); acc -= nt;
+    for (var i = 0; i < nt; i++) sim.tick();
+    if (sim.t0 >= 0) lastA = analyse(sim);
+    if (sim.phase === 'rest' && Math.abs(sim.vL) < 1e-3) running = false;
+    render(); readouts();
+  }
+  requestAnimationFrame(frame);
+}
+function init() {
+  var pg = $('presets');
+  PRESETS.forEach(function (p, i) {
+    var b = document.createElement('button'); b.innerHTML = p.name + '<kbd>' + (i + 1) + '</kbd>';
+    b.onclick = function () { applyPreset(i); }; pg.appendChild(b);
+  });
+  buildControls(); applyPreset(3);
+  $('bTap').onclick = function () { startRun('tap'); };
+  $('bPress').onclick = function () { startRun('press'); };
+  $('bReset').onclick = resetAll;
+  $('sp1').onclick = function () { setSpeed(1); }; $('sp4').onclick = function () { setSpeed(0.25); };
+  $('w05').onclick = function () { setSpan(0.5); render(); }; $('w2').onclick = function () { setSpan(2); render(); };
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    var k = e.key.toLowerCase();
+    if (k === 't') startRun('tap'); else if (k === 'p') startRun('press'); else if (k === 'r') resetAll();
+    else if (k >= '1' && k <= '5') applyPreset(+k - 1); else return;
+    e.preventDefault();
+  });
+  window.addEventListener('resize', render);
+  render(); readouts(); requestAnimationFrame(frame);
+}
+init();
+</script>
