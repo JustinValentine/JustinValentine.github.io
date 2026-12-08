@@ -6,6 +6,13 @@
     <description>Robots and the tools around them, by Justin Valentine.</description>
     <language>en</language>
     <item>
+      <title>The ball-balancing robot bounces</title>
+      <link>https://justinvalentine.ca/posts/ball-balancing-robot-bounces/</link>
+      <guid>https://justinvalentine.ca/posts/ball-balancing-robot-bounces/</guid>
+      <pubDate>Tue, 08 Dec 2026 12:00:00 +0000</pubDate>
+      <description>The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the LQR that balances the ball.</description>
+    </item>
+    <item>
       <title>The ball-balancing robot leaves the simulator</title>
       <link>https://justinvalentine.ca/posts/ball-balancing-robot-on-hardware/</link>
       <guid>https://justinvalentine.ca/posts/ball-balancing-robot-on-hardware/</guid>

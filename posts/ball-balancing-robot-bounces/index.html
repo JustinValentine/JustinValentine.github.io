@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>The ball-balancing robot bounces | Justin Valentine</title>
+    <meta name="description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the LQR that balances the ball.">
+    <link rel="canonical" href="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
+    <meta property="og:site_name" content="Justin Valentine">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="The ball-balancing robot bounces">
+    <meta property="og:description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the LQR that balances the ball.">
+    <meta property="og:url" content="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
+    <meta property="og:image" content="https://justinvalentine.ca/images/ball-bounce/cover.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="../../favicon.ico" sizes="any">
+    <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+    <link rel="stylesheet" href="../../css/style.css">
+    <link rel="alternate" type="application/rss+xml" title="Justin Valentine" href="../../index.xml">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '\\[', right: '\\]', display: true}, {left: '\\(', right: '\\)', display: false}]})"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="site-title" href="../../index.html">Justin Valentine</a>
+        <div class="nav-links">
+          <a href="../../topics/index.html">Topics</a>
+          <a href="../../about/index.html#papers">Papers</a>
+          <a href="../../about/index.html">About</a>
+          <a href="../../cv.pdf">CV</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <article class="post">
+        <header class="post-header">
+          <h1>The ball-balancing robot bounces</h1>
+          <p class="post-meta">December 8, 2026 &middot; <a href="../../topics/control/index.html">Control</a>, <a href="../../topics/simulation/index.html">Simulation</a>, <a href="../../topics/mechanisms/index.html">Mechanisms</a></p>
+        </header>
+        <div class="post-content">
+<figure>
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/ball-bounce/bounce-light-dark.jpg" width="1280" height="1138">
+    <source src="../../images/ball-bounce/bounce-light-dark.mp4" type="video/mp4">
+  </video>
+  <figcaption>Bouncing with the room lights on and off. The cameras look up through the plate at a ball lit from below, so the room lights make no difference to them.</figcaption>
+</figure>
+
+<p>At the end of the <a href="../ball-balancing-robot-on-hardware/index.html">last post</a> the robot could balance a ball and roll it round a circle, but it couldn&rsquo;t bounce one yet. It can now. In its best run it bounced the ball more than 700 times in about four minutes of bouncing, at heights I set from 100 to 170&nbsp;mm. The next day I pushed it to bounces about 35&nbsp;cm high.</p>
+<p>The bounce controller is the one from the <a href="../ball-balancing-robot/index.html">simulation post</a>, where it worked well. On the real robot its first try lasted six seconds. The first half of this post is about why, because the reasons were all places where my simulator was too kind. The second half is a closer look at the LQR that balances the ball, which I skipped over before.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/photo-0053.jpg" alt="The robot in a dark room. An orange ball hangs in the air above the clear plate, lit from below by the white disc around the two cameras, with its reflection in the acrylic" width="1600" height="1063" loading="lazy">
+</figure>
+
+<h2>The first try</h2>
+<p>I asked for 50&nbsp;mm bounces. The robot launched the ball, bounced it about 30 times at anywhere from 10 to 170&nbsp;mm, and then the ball walked off the edge of the plate. A moment later the robot stopped itself, lowered the plate and switched off.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/first-run.png" alt="Two plots against time since launch. Top: bounce heights jumping between 10 and 170 millimetres around a dashed line at 50, collapsing to small hops after an arrow at 2.4 seconds. Bottom: the ball's distance from the centre growing from near zero to the 200 millimetre edge" width="1280" height="919" loading="lazy" style="background: #fff">
+  <figcaption>The first bouncing run, from the controller&rsquo;s log. After the marked impact the hops are too short to steer the ball, and it drifts to the edge.</figcaption>
+</figure>
+
+<p>The shutdown turned out to be the easy part. When the ball left, the plate was partway through a strike, and the controller started its move back to level from there, while the plate was still moving fast. That move is a single quintic from the current position and velocity to rest, and a quintic that starts at speed \(v_0\) and lasts \(T\) overshoots by about \(0.2\,v_0 T\). It swung one crank past its safety limit, and the robot did what it is supposed to do in that case. The return to level now brakes to a stop first, and the controller no longer strikes at a ball that is already past the edge.</p>
+<p>The fall took longer to understand. It went like this:</p>
+<ol>
+  <li>The launch ran the motors into the 2.5&nbsp;N&middot;m torque limit and threw the ball to 170&nbsp;mm.</li>
+  <li>The ball kept coming off the plate faster than the model said it should, so the bounces kept coming out high. The controller has a slow loop that corrects the height, and it kept lowering its target speed until it was asking for strikes with the plate moving <em>down</em>.</li>
+  <li>One of those strikes, with the plate moving down at about 0.3&nbsp;m/s, took most of the energy out of the ball. After that the hops were under 40&nbsp;mm.</li>
+  <li>A 30&nbsp;mm hop lasts about 0.15&nbsp;s. To steer the ball the plate has to tilt between impacts, and a hop that short doesn&rsquo;t leave it time to finish one strike and set up the next. The ball drifted, and nothing could bring it back.</li>
+</ol>
+<p>From the impacts in the log, the ball looked livelier than the one in the simulator. Its coefficient of restitution on the acrylic came out at about 0.95, and the simulator had 0.88. (It is a 40&nbsp;mm ABS three-star table tennis ball.) With the plate moving up at \(u\) and the ball arriving at \(v^-\), the ball leaves at</p>
+\[ v^+ = u - e\,(v^- - u) , \]
+<p>so a livelier ball would explain the high bounces. It doesn&rsquo;t explain all of them. On several impacts the encoders have the plate moving down, and the ball still leaves about as fast as it arrived. At one of them the ball came in at 1.18&nbsp;m/s and left at 1.14&nbsp;m/s, off a plate moving down at 0.12&nbsp;m/s. For the equation to hold there, \(e\) would have to be about 1.2.</p>
+<p>I checked the explanations I could think of. The clocks of the cameras and the motors agree to within 8&nbsp;ms (the viewer records the camera images with their timestamps, so I could check the controller&rsquo;s ball position against the pictures), and an error that size barely changes the numbers. The ball rests on the plate within a millimetre of where the encoders put the plate, even during the launch, so there is no big slop between the motors and the plate. The motor gains in use are the ones I set. I still don&rsquo;t know why it happens. For now the controller stays away from it by not meeting the ball with the plate moving down.</p>
+
+<h2>Where the simulator was too kind</h2>
+<p>The first thing I did was make the simulated robot more like the real one. I gave it the real camera rate and delay (83 frames a second, 17&nbsp;ms), the livelier ball, and the motor gains the robot runs. The motors run a soft position loop, 15&nbsp;N&middot;m/rad with 0.04&nbsp;N&middot;m&middot;s/rad of damping, and with the plate on top that leaves each crank lightly damped.</p>
+<p>Then I fed the simulated robot the exact commands the real one received while it bounced, so any difference between the two is the model.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/model-vs-robot.png" alt="Two plots over one second. Top: commanded crank angle in black, the robot in orange and the simulator in blue, with the robot overshooting the command at each peak more than the simulator does. Bottom: the two torques, which agree on the sharp strikes but differ by up to a newton-metre in between" width="1280" height="919" loading="lazy" style="background: #fff">
+  <figcaption>One crank during the first bouncing run, and the simulator driven with the same commands.</figcaption>
+</figure>
+
+<p>The simulator gets the strikes right. Between them the real crank overshoots more, and the torques differ by up to a newton-metre. Over the bounce the real cranks were 1.8&deg; rms off their commands, and the simulated ones 1.1&deg;. About 0.25&nbsp;N&middot;m rms of the real torque isn&rsquo;t explained by any rigid model I fitted, even with friction in it, and I don&rsquo;t know where it comes from. Adding the crank inertia and some viscous drag to the feedforward takes off only a small part of it.</p>
+<p>What matters for bouncing is the speed the ball leaves the plate at. A 50&nbsp;mm bounce means leaving at 1&nbsp;m/s, and in the first run a typical bounce was 0.2 to 0.3&nbsp;m/s off that. From the impact equation, an error \(\delta u\) in the plate&rsquo;s speed changes the ball&rsquo;s speed by \((1+e)\,\delta u\), so that is what an error of 0.1&nbsp;m/s or so in the plate&rsquo;s speed at impact does. A steady 50&nbsp;mm bounce needs the plate rising at only about 0.06&nbsp;m/s, so at low heights the errors are bigger than the strikes themselves.</p>
+<p>I couldn&rsquo;t model where the error comes from, but I could model the error itself. The stress test I use now gives the ball a random kick every time it leaves the plate, with a standard deviation of 0.2&nbsp;m/s up and down and 0.05&nbsp;m/s sideways. With those kicks the simulator loses the ball the way the robot did, which it had never done without them. Every change since has been tested against it. Each row below is eight simulated runs of 40&nbsp;s, with the controller from the first try and then with the new one.</p>
+
+<table class="specs">
+  <tr><th>50&nbsp;mm, kicks as above</th><td>Ball lost in 6 of 8 runs before, 1 of 8 after</td></tr>
+  <tr><th>50&nbsp;mm, kicks 1.5&times; larger</th><td>Lost in 8 of 8 before and after, but the new controller lasts two to three times as long</td></tr>
+  <tr><th>100 and 150&nbsp;mm, either size</th><td>None lost, before or after</td></tr>
+</table>
+
+<p>Higher bounces are easier, because a longer flight gives the plate time to tilt and the same kick is a smaller fraction of the ball&rsquo;s speed. So the default height is now 100&nbsp;mm instead of 50. With the old controller, some of the stressed runs also drove a crank past its safety limit. With the new one none of them reached it.</p>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong>The ball.</strong> The restitution now starts at 0.93, and the controller keeps estimating it from its own impacts. On the runs since, that estimate has sat near 0.89 (it is the \(e\) on screen in the next video), so the ball is only part of the story.</li>
+  <li><strong>No more giving way under the ball.</strong> While bouncing, the plate may meet the ball moving down at no more than 0.05&nbsp;m/s. A ball that is too high is left to come down by itself over a few bounces. The planned height never goes below 30&nbsp;mm, and the height loop is gentler and can&rsquo;t wind itself up while a strike is being limited.</li>
+  <li><strong>The launch.</strong> It now dips 30&nbsp;mm and throws at 0.7&nbsp;m/s instead of 0.8, and brakes at 2&nbsp;g. In the simulator that peaks at 2.0&nbsp;N&middot;m. On the robot it still hits the 2.5&nbsp;N&middot;m limit at every launch, another place where the model is too kind. It gets the ball up anyway.</li>
+  <li><strong>The estimator.</strong> The Kalman filter tracking the ball now allows for a less certain bounce. It won&rsquo;t decide the ball is resting on the plate within 60&nbsp;ms of a hard impact, and when it loses track it restarts from how the rejected measurements were moving instead of from a ball at rest.</li>
+  <li><strong>Leaving.</strong> A ball past the edge of the plate, or below it, means stop and level. The return to level brakes first.</li>
+  <li><strong>The log.</strong> It now records the raw camera measurements and the plan for each strike, which I wished I&rsquo;d had the first time.</li>
+</ul>
+
+<h2>The second try</h2>
+<p>The next run went much better. The ball bounced for up to 2 minutes 20 seconds at a stretch while I stepped the height from 100 to 170&nbsp;mm. In its steadiest 15 seconds, at 170&nbsp;mm, the bounce height varied by 1.2&nbsp;mm (standard deviation) and the ball landed about 5&nbsp;mm from the centre.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="../../images/ball-bounce/bounce-cameras-3d.jpg" width="1280" height="720">
+    <source src="../../images/ball-bounce/bounce-cameras-3d.mp4" type="video/mp4">
+  </video>
+  <figcaption>The robot&rsquo;s view of a steady 170&nbsp;mm bounce. Left: the model posed from the encoders, with the ball where the controller thinks it is. Right: both cameras, with the tracker&rsquo;s fit on the ball, and the ball&rsquo;s height above the plate over the last 4&nbsp;s.</figcaption>
+</figure>
+
+<p>It lost the ball three times, and those three look different from the first run. Each time the ball had been bouncing steadily near the centre. Then, between one bounce and the next, the raw camera measurements show it suddenly moving sideways at 0.3 to 0.9&nbsp;m/s, in mid-air, about a tenth of a second before it landed. A ball in free flight can&rsquo;t do that by itself, and I haven&rsquo;t found what knocked it. No tilt on one bounce can catch a ball moving that fast sideways.</p>
+<p>The next day I filmed it from a tripod and turned the height up until each bounce took 0.55&nbsp;s, which is about 35&nbsp;cm.</p>
+<p>The tracker sees the ball lit from below through the plate, so the room lights don&rsquo;t matter to it. In the dark run below it found the ball in every frame, 83 times a second. My last run was a test of exactly that: about a minute of balancing under some crazy lighting. The tracker never missed a frame or rejected a measurement, and the ball&rsquo;s measured position moved by less than 0.05&nbsp;mm from one frame to the next.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="../../images/ball-bounce/bounce-twin-dark.jpg" width="1280" height="720">
+    <source src="../../images/ball-bounce/bounce-twin-dark.mp4" type="video/mp4">
+  </video>
+  <figcaption>Left: the robot in the dark. Right: the same moments rebuilt from the controller&rsquo;s log, with the plate posed from the encoders and the ball where the controller thought it was. Under it is the ball&rsquo;s height over the last 4&nbsp;s, with the height I asked for in blue. I lined the two up using the clicks of the ball in the phone&rsquo;s audio. It balances, launches, bounces while I raise the height, then catches the ball and balances it again.</figcaption>
+</figure>
+
+<div class="pair natural">
+  <figure>
+    <img src="../../images/ball-bounce/photo-0054.jpg" alt="The robot in the dark, seen from above and to one side. The ball hangs over the plate with its reflection under it, and the lit disc around the two cameras glows beneath" width="1063" height="1600" loading="lazy">
+  </figure>
+  <figure>
+    <img src="../../images/ball-bounce/photo-0056.jpg" alt="The same view with the room lights on: the ball above the clear plate, the three motors and cranks, the two cameras in the lit disc, and the emergency stop on the table" width="1063" height="1600" loading="lazy">
+  </figure>
+</div>
+
+<p>Bouncing to songs, from the first post, works on the robot too, but it is violent. A short note is a 0.2&nbsp;s flight, about 5&nbsp;cm high, and a long note is twice as long, about 20&nbsp;cm, and every switch between them takes a hard strike, up to the torque limit. A steady height is much kinder. There the motors stay under 0.8&nbsp;N&middot;m 99% of the time.</p>
+
+<h2>The balancing controller</h2>
+<p>The ball spends a lot of its time balancing, before the launch and after every catch, and that controller is an LQR. In the first post I gave it one sentence, so here it is properly.</p>
+<p>The controller works in the shifted coordinate from the first post, which cancels the slide \(\mathbf{s}\) of the plate surface under the ball as the plate tilts. With \(\mathbf{p}\) the ball&rsquo;s horizontal position and \(\mathbf{n}_\text{plate}\) the horizontal part of the plate&rsquo;s unit normal, at zero twist it is \(\boldsymbol{\xi} = \mathbf{p} + \tfrac{2}{5}\,c\,\mathbf{n}_\text{plate}\), with \(c = 88\)&nbsp;mm. At the 20&deg; idle twist the slide also turns partly sideways, so the controller works out the \(2\times 2\) Jacobian \(\partial\mathbf{s}/\partial\mathbf{n}\) numerically at idle and uses \(\boldsymbol{\xi} = \mathbf{p} - \tfrac{2}{5}\,(\partial\mathbf{s}/\partial\mathbf{n})\,\mathbf{n}_\text{plate}\), and the same for velocity, with the tilt and tilt rate from the encoders. With the slide and its cross-coupling removed, the two horizontal axes separate at small tilts into two identical double integrators,</p>
+\[ \ddot{\xi} = k\,n_\text{plate}, \qquad k = \tfrac{3}{5}\,g , \]
+<p>where \(\tfrac{3}{5}\) is for a hollow ball (\(\beta = \tfrac{2}{3}\)), and \(n_\text{plate} = \sin\theta\), which is the tilt angle in radians to within 0.2% up to the 6&deg; limit. Each axis gets its own copy of the LQR.</p>
+<p>If the controller sent its tilt straight to the plate, every bit of camera noise would go straight to the motors. Instead, the LQR&rsquo;s command \(u\) drives a critically damped second-order software filter with \(\tau = 60\)&nbsp;ms (\(\omega = 1/\tau \approx 16.7\)&nbsp;rad/s):</p>
+\[ \ddot{n} = \omega^2\,(u - n) - 2\,\omega\,\dot{n} . \]
+<p>That makes the filter part of the plant, so the LQR knows the tilt can&rsquo;t jump and accounts for the lag instead of fighting it. The total commanded tilt splits into reference feedforward plus this filtered feedback correction, \(n_\text{cmd} = n_\text{ff} + n\). For a reference \(r(t)\), setting \(n_\text{ff} = \ddot{r}/k\) cancels \(\ddot{r}\) in the tracking error \(e = \xi - r\) (a different \(e\) from the restitution above), leaving \(\ddot{e} = k\,n\) whether the target is still or moving. Adding the integral of the error gives the five-state model</p>
+\[ \mathbf{x} = \begin{bmatrix} e \\ \dot{e} \\ n \\ \dot{n} \\ \textstyle\int e\,dt \end{bmatrix}, \qquad
+\dot{\mathbf{x}} = \begin{bmatrix} 0&1&0&0&0 \\ 0&0&k&0&0 \\ 0&0&0&1&0 \\ 0&0&-\omega^2&-2\omega&0 \\ 1&0&0&0&0 \end{bmatrix}\mathbf{x}
++ \begin{bmatrix} 0\\0\\0\\ \omega^2 \\ 0 \end{bmatrix} u . \]
+<p>In \(\mathbf{x}\), \(n\) and \(\dot{n}\) are the software filter&rsquo;s own internal states, not encoder readings (the encoders are only used to form \(\xi\) and \(\dot{\xi}\)). Because balancing is slow and gravity is fed forward, the LQR assumes the servos track \(n_\text{cmd}\) closely enough to leave motor dynamics out of the state.</p>
+<p>The controller discretizes this model at the 500&nbsp;Hz control rate (\(\Delta t = 2\)&nbsp;ms) into \(\mathbf{x}_{j+1} = A\,\mathbf{x}_j + B\,u_j\) using forward Euler plus the \(\tfrac{1}{2}\,k\,\Delta t^2\) term in \(e_{j+1}\) (every gain comes out within 1% of an exact zero-order hold), and minimizes the infinite-horizon cost</p>
+\[ \begin{aligned} J &= \sum_{j=0}^{\infty} \Big( 400\,e_j^2 + 4\,\dot{e}_j^2 + 20\,\dot{n}_j^2 + 2000\,\big(\textstyle\int e\,dt\big)_j^2 + 40\,u_j^2 \Big)\,\Delta t \\ &= \sum_{j=0}^{\infty} \big( \mathbf{x}_j^\top Q\,\mathbf{x}_j + R\,u_j^2 \big) , \end{aligned} \]
+<p>with \(Q = \operatorname{diag}(400, 4, 0, 20, 2000)\,\Delta t\) and \(R = 40\,\Delta t\). Multiplying by \(\Delta t\) keeps the weights tied to continuous-time units, so the closed-loop poles barely change between 1&nbsp;kHz in simulation and 500&nbsp;Hz on the robot.</p>
+<p>The weights are easier to read as trades against 1&nbsp;cm of position error. With 400 on position and 40 on the command, 1&nbsp;cm of error costs the same as 1.8&deg; of commanded tilt. With 4 on velocity, it equals 10&nbsp;cm/s of speed. With 20 on tilt rate, it equals 2.6&deg;/s of swing, keeping the plate calm. With 2000 on the integral, it equals 1&nbsp;cm held for 0.45&nbsp;s. The tilt \(n\) itself carries zero weight: the filter has unit steady-state gain (\(n = u\) when still), so penalizing \(u\) already discourages large sustained tilts.</p>
+<p>When it starts up, the controller solves the discrete algebraic Riccati equation</p>
+\[ P = Q + A^\top P A - A^\top P B\,\big(R + B^\top P B\big)^{-1} B^\top P A \]
+<p>by iterating from \(P = Q\) until the largest entry changes by less than \(10^{-12}\) relative to \(\max(1, P_{00})\). That takes about 4,200 steps, half a millisecond on my laptop. The code has no linear algebra library, and since \(B\) has one column, \(R + B^\top P B\) is a scalar and the inverse is a division. The gain is \(K = (R + B^\top P B)^{-1} B^\top P A\), giving \(u = -K\mathbf{x}\).</p>
+
+<table class="specs">
+  <tr><th>Position (\(e\))</th><td>6.64&nbsp;rad/m (effective: 1.37&nbsp;rad/m, or 0.78&deg;/cm)</td></tr>
+  <tr><th>Velocity (\(\dot{e}\))</th><td>3.12&nbsp;rad&middot;s/m (effective: 0.64&nbsp;rad&middot;s/m, or 3.7&deg; per 10&nbsp;cm/s)</td></tr>
+  <tr><th>Tilt (\(n\))</th><td>3.86</td></tr>
+  <tr><th>Tilt rate (\(\dot{n}\))</th><td>0.51&nbsp;s</td></tr>
+  <tr><th>Integral (\(\int e\,dt\))</th><td>5.92&nbsp;rad/(m&middot;s) (effective: 1.22&nbsp;rad/(m&middot;s), or 0.70&deg;/(cm&middot;s))</td></tr>
+  <tr><th>Closed-loop poles</th><td>Two complex pairs at 2.5&nbsp;rad/s (damping ratio 0.99) and 3.1&nbsp;rad/s (0.48), plus one real pole at 203&nbsp;rad/s</td></tr>
+</table>
+
+<p>The raw gains look steep (6.64&nbsp;rad/m is 3.8&deg;/cm) because \(u\) drives the filter, not the plate, and already includes \(-3.86\,n\). In steady state, \(n = u\) gives \((1 + 3.86)\,n = -6.64\,e - 3.12\,\dot{e} - 5.92\!\int e\,dt\), so the effective steady-state tilt gains are a factor of 4.86 smaller, as shown in the table.</p>
+<p>The poles are the continuous-time equivalents \(\ln(z)/\Delta t\) of the eigenvalues of \(A - BK\). The lone pole at 203&nbsp;rad/s (\(z = 0.67\)) is not a fast outer loop. The tilt and tilt-rate gains close a loop around the software filter, and on their own they split its double pole at 16.7&nbsp;rad/s into a fast real pole and a slow one near 8.1&nbsp;rad/s, a time constant of about 123&nbsp;ms. That inner loop closes on the filter&rsquo;s own states at 500&nbsp;Hz, not on the cameras, so the camera delay doesn&rsquo;t touch it.</p>
+<p>The ball loop itself is slow on purpose. With the inner filter loop closed, the outer loop crosses over at 3.6&nbsp;rad/s (about 0.6&nbsp;Hz), with 30&deg; of phase margin. The Kalman filter compensates for the 17&nbsp;ms camera delay directly, fusing each measurement at its exposure timestamp against the recorded plate history and predicting the ball forward to the present, and the LQR treats that estimate as exact. Even uncompensated, 17&nbsp;ms would cost only 3.5&deg; of phase at crossover, so the LQR doesn&rsquo;t need delay states.</p>
+<p>The integral is there because the robot&rsquo;s idea of level is never quite right. Encoder zeros, camera calibration and the table all add a small bias. Without integral action, a 0.5&deg; level error would leave the ball about 12&nbsp;mm off target with gains re-solved for no integral, or 6&nbsp;mm with the current gains minus the integral term. Both extra penalties show up in the transient. The 0.48 damping ratio comes mostly from the tilt-rate weight slowing the effective filter: without it the pair sits at 4.3&nbsp;rad/s with damping ratio 0.67, whereas setting the integral weight to zero only lifts it from 0.48 to 0.54. What the integral adds is overshoot, because \(\int e\,dt\) builds up while the ball is off centre and has to unwind on the way back. On a 50&nbsp;mm offset in the linear model, overshoot grows from 7% without the integral to 54% with it.</p>
+<p>Target moves don&rsquo;t wait on that slow feedback loop. A step in the target goes through a critically damped fourth-order filter at 8&nbsp;rad/s, so the reference \(r\) and its first three derivatives (velocity, acceleration and jerk) are continuous. Its acceleration is clamped so that the feedforward tilt stays within 80% of the tilt limit, leaving headroom for the LQR. The acceleration and jerk go straight to the plate as \(n_\text{ff}\) and \(\dot{n}_\text{ff}\), bypassing the 60&nbsp;ms filter, while only the LQR&rsquo;s correction \(n\) (the part carrying camera noise) stays filtered. Continuous paths like the circle bypass the reference filter and supply their own position, velocity and acceleration directly.</p>
+<p>A few practical pieces sit around \(u = -K\mathbf{x}\):</p>
+<ul>
+  <li><strong>Tilt limit and anti-windup.</strong> Total tilt \(\lVert\mathbf{n}_\text{cmd}\rVert\) is capped circularly at 6&deg; in the bouncing config (scaling both axes together and zeroing the commanded tilt rate). While saturated, the integrator pauses, and at all times it is clamped to \(\pm 0.05\)&nbsp;m&middot;s (at most about \(\pm 3.5^\circ\) of steady-state tilt).</li>
+  <li><strong>Soft start.</strong> Whenever balancing starts or resumes after a catch, the reference starts at the ball&rsquo;s current position and velocity, the integrator resets to zero, the filter starts from the current commanded tilt and tilt rate, and \(u\) blends quadratically from holding that tilt to the full LQR command over 0.4&nbsp;s while the estimate settles.</li>
+  <li><strong>No tilt-acceleration feedforward.</strong> The servos get \(n_\text{cmd}\) and \(\dot{n}_\text{cmd}\) through the inverse kinematics and the Jacobian, along with gravity and viscous-drag torque feedforward, but not the tilt acceleration. Balancing tilts are slow, so the inertia torque is tiny, and \(\ddot{n}\) depends directly on the unfiltered \(u\), so feeding it forward would put camera noise straight into the motor torques.</li>
+</ul>
+<p>This is what it looks like on the robot. I tossed the ball onto the plate from about 6&nbsp;cm up, and after a few small hops it settled rolling outward at 0.12&nbsp;m/s.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/catch-balance.png" alt="Two plots against time since the ball landed. Top: the ball's x position rising to 58 millimetres, coming back with one smaller swing to 21 millimetres, and settling at zero by about 3 seconds; y stays within 25 millimetres. Bottom: the plate tilt swinging between plus 4 and minus 2 degrees and settling near half a degree" width="1280" height="919" loading="lazy" style="background: #fff">
+  <figcaption>A ball tossed onto the plate and balanced back to the centre. The second, smaller swing is the integral unwinding through the half-damped pole pair. The plate settles tipped about half a degree, which is the integral at work.</figcaption>
+</figure>
+
+<p>The ball gets 58&nbsp;mm out, comes back with one smaller swing, and settles within a few millimetres about 3&nbsp;s after landing. The tilt never goes past 4&deg;.</p>
+<p>Bouncing doesn&rsquo;t use the LQR. A bounce gives the controller one chance per flight to change the ball&rsquo;s motion, so steering there is a per-bounce rule. Each impact sends the ball 70% of the way back toward the target, plus a slowly learned correction for any steady drift, and the tilt and twist rate that produce it are solved from the impact equation in three dimensions. Each catch hands the ball back to the LQR.</p>
+
+<h2>Next</h2>
+<p>Next is a counting game: bounce the ball once and catch it, then twice, and so on up to ten.</p>
+<p>The code is on GitHub: <a href="https://github.com/JustinValentine/ball-balancing-robot">ball-balancing-robot</a>.</p>
+        </div>
+        <p class="post-contact">Questions or comments? Email me at <a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a>.</p>
+        <nav class="post-nav" aria-label="Older and newer posts"><a href="../ball-balancing-robot-on-hardware/index.html">&larr; The ball-balancing robot leaves the simulator</a><span></span></nav>
+        <section class="comments" id="comments">
+          <h2>Comments</h2>
+          <script src="https://giscus.app/client.js" data-repo="JustinValentine/JustinValentine.github.io" data-repo-id="R_kgDOVkY93w"
+            data-category="Announcements" data-category-id="DIC_kwDOVkY9384DKtdl" data-mapping="pathname" data-strict="1"
+            data-reactions-enabled="1" data-emit-metadata="0" data-input-position="top" data-theme="light" data-lang="en"
+            data-loading="lazy" crossorigin="anonymous" async></script>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p><a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a> &middot; <a href="https://github.com/JustinValentine">GitHub</a> &middot; <a href="https://scholar.google.com/citations?user=Dwp3tBEAAAAJ&amp;hl=en">Google Scholar</a> &middot; <a href="../../index.xml">RSS</a></p>
+    </footer>
+    <script>
+      // With reduced motion on, hold autoplaying clips on their first frame.
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.querySelectorAll("video[autoplay]").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
+      }
+    </script>
+    <script>
+      // YouTube won't play embeds on a page opened from disk (file://), so there each
+      // embed becomes its thumbnail, linking to the video on YouTube.
+      if (location.protocol === "file:") {
+        document.querySelectorAll('iframe[src*="youtube"]').forEach(function (f) {
+          var id = f.src.split("/embed/")[1].split("?")[0];
+          var a = document.createElement("a");
+          a.href = "https://www.youtube.com/watch?v=" + id; a.target = "_blank"; a.rel = "noopener";
+          a.className = "yt-link";
+          a.innerHTML = '<img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt=""><span>Watch on YouTube</span>';
+          f.replaceWith(a);
+        });
+      }
+    </script>
+  </body>
+</html>
