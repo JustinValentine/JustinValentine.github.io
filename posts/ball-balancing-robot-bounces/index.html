@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>The ball-balancing robot bounces | Justin Valentine</title>
-    <meta name="description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
+    <meta name="description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to half a metre high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
     <link rel="canonical" href="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
     <meta property="og:site_name" content="Justin Valentine">
     <meta property="og:type" content="article">
     <meta property="og:title" content="The ball-balancing robot bounces">
-    <meta property="og:description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
+    <meta property="og:description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to half a metre high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
     <meta property="og:url" content="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
     <meta property="og:image" content="https://justinvalentine.ca/images/ball-bounce/cover.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -49,7 +49,7 @@
   <figcaption>Bouncing with the room lights on and off. The cameras look up through the plate at a ball lit from below, so the room lights make no difference to them.</figcaption>
 </figure>
 
-<p>At the end of the <a href="../ball-balancing-robot-on-hardware/index.html">last post</a> the robot could balance a ball and roll it round a circle, but it couldn&rsquo;t bounce one yet. It can now. In its best run it bounced the ball more than 700 times in about four minutes of bouncing, at heights I set from 100 to 170&nbsp;mm. The next day I pushed it to bounces about 35&nbsp;cm high.</p>
+<p>At the end of the <a href="../ball-balancing-robot-on-hardware/index.html">last post</a> the robot could balance a ball and roll it round a circle, but it couldn&rsquo;t bounce one yet. It can now. In its best run it bounced the ball more than 700 times in about four minutes of bouncing, at heights I set from 100 to 170&nbsp;mm. The next day I pushed it to bounces about 35&nbsp;cm high, and that night to half a metre.</p>
 <p>The bounce controller is the one from the <a href="../ball-balancing-robot/index.html">simulation post</a>, where it worked well. On the real robot its first try lasted six seconds. The first half of this post is about why, because the reasons were all places where my simulator was too kind. The second half is a closer look at the two controllers, the LQR that balances the ball and the planner that bounces it, which I only touched on before.</p>
 
 <figure>
@@ -139,6 +139,29 @@
 </div>
 
 <p>Bouncing to songs, from the first post, works on the robot too, but it is violent. A short note is a 0.2&nbsp;s flight, about 5&nbsp;cm high, and a long note is twice as long, about 20&nbsp;cm, and every switch between them takes a hard strike, up to the torque limit. A steady height is much kinder. There the motors stay under 0.8&nbsp;N&middot;m 99% of the time.</p>
+
+<h2>Max jump</h2>
+<p>Later that night I wanted to see how high it could go. I started at the default 100&nbsp;mm and raised the height 10&nbsp;mm at a time, a few bounces at each step, up to 500&nbsp;mm, which is a cap in the controller. At that height each bounce takes 0.64&nbsp;s and the ball leaves the plate at 3.2&nbsp;m/s, but the plate only has to be moving at about 0.3&nbsp;m/s when it hits the ball, well under the 0.8&nbsp;m/s the strike is allowed.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="../../images/ball-bounce/max-jump-twin.jpg" width="1280" height="720">
+    <source src="../../images/ball-bounce/max-jump-twin.mp4" type="video/mp4">
+  </video>
+  <figcaption>Bouncing at 500&nbsp;mm with the lights on. Right: the same moments rebuilt from the controller&rsquo;s log, with the ball&rsquo;s height over the last 4&nbsp;s and the height I asked for in blue.</figcaption>
+</figure>
+
+<p>I measured the top of every bounce from the camera frames, against the plate posed from the encoders at the same moment. Counting only bounces where the height I asked for hadn&rsquo;t changed for the three bounces before:</p>
+
+<table class="specs">
+  <tr><th>120&ndash;140&nbsp;mm</th><td>3&nbsp;mm standard deviation, 7&nbsp;mm at worst</td></tr>
+  <tr><th>180&ndash;260&nbsp;mm</th><td>6 to 8&nbsp;mm, 13&nbsp;mm at worst</td></tr>
+  <tr><th>310&ndash;390&nbsp;mm</th><td>4 to 9&nbsp;mm, 17&nbsp;mm at worst</td></tr>
+  <tr><th>430&ndash;470&nbsp;mm</th><td>14 to 23&nbsp;mm, 34&nbsp;mm at worst</td></tr>
+  <tr><th>500&nbsp;mm</th><td>23&nbsp;mm, 53&nbsp;mm at worst. The highest bounce was 552&nbsp;mm</td></tr>
+</table>
+
+<p>Up to about 400&nbsp;mm the height holds about as well as it does at 100. Above that the bounces alternate, one high and the next low, by 25 to 40&nbsp;mm. Averaged over each pair, the 500&nbsp;mm bounces are within 6&nbsp;mm of the target, so each bounce is overcorrecting the one before. I don&rsquo;t know why yet.</p>
+<p>After about 40 seconds at 500&nbsp;mm I turned the lights off. Half a second later the cameras started losing the ball, 15 times in the next 16 seconds, for up to half a second each time, and always with the ball somewhere between 250 and 530&nbsp;mm up. Each time the plate levelled, and when the cameras found the ball again it went back to bouncing. That was a surprise, since in the dark run above the tracker didn&rsquo;t miss a frame. That run never went above 150&nbsp;mm, though, and the only light on it comes from the disc under the plate, so the higher it goes the dimmer it gets.</p>
 
 <h2>The balancing controller</h2>
 <p>The ball spends a lot of its time balancing, before the launch and after every catch, and that controller is an LQR. In the first post I gave it one sentence, so here it is properly.</p>
