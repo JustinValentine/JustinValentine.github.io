@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>The ball-balancing robot bounces | Justin Valentine</title>
-    <meta name="description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the LQR that balances the ball.">
+    <meta name="description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
     <link rel="canonical" href="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
     <meta property="og:site_name" content="Justin Valentine">
     <meta property="og:type" content="article">
     <meta property="og:title" content="The ball-balancing robot bounces">
-    <meta property="og:description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the LQR that balances the ball.">
+    <meta property="og:description" content="The real robot now bounces a ping-pong ball, hundreds of times in a row and up to about 35 cm high. Its first try lasted six seconds. This post covers what the simulator got wrong, how the logs showed it, and the math of the controllers that balance and bounce the ball.">
     <meta property="og:url" content="https://justinvalentine.ca/posts/ball-balancing-robot-bounces/">
     <meta property="og:image" content="https://justinvalentine.ca/images/ball-bounce/cover.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -50,7 +50,7 @@
 </figure>
 
 <p>At the end of the <a href="../ball-balancing-robot-on-hardware/index.html">last post</a> the robot could balance a ball and roll it round a circle, but it couldn&rsquo;t bounce one yet. It can now. In its best run it bounced the ball more than 700 times in about four minutes of bouncing, at heights I set from 100 to 170&nbsp;mm. The next day I pushed it to bounces about 35&nbsp;cm high.</p>
-<p>The bounce controller is the one from the <a href="../ball-balancing-robot/index.html">simulation post</a>, where it worked well. On the real robot its first try lasted six seconds. The first half of this post is about why, because the reasons were all places where my simulator was too kind. The second half is a closer look at the LQR that balances the ball, which I skipped over before.</p>
+<p>The bounce controller is the one from the <a href="../ball-balancing-robot/index.html">simulation post</a>, where it worked well. On the real robot its first try lasted six seconds. The first half of this post is about why, because the reasons were all places where my simulator was too kind. The second half is a closer look at the two controllers, the LQR that balances the ball and the planner that bounces it, which I only touched on before.</p>
 
 <figure>
   <img src="../../images/ball-bounce/photo-0053.jpg" alt="The robot in a dark room. An orange ball hangs in the air above the clear plate, lit from below by the white disc around the two cameras, with its reflection in the acrylic" width="1600" height="1063" loading="lazy">
@@ -188,7 +188,76 @@
 </figure>
 
 <p>The ball gets 58&nbsp;mm out, comes back with one smaller swing, and settles within a few millimetres about 3&nbsp;s after landing. The tilt never goes past 4&deg;.</p>
+
+<h2>The bouncing controller</h2>
 <p>Bouncing doesn&rsquo;t use the LQR. A bounce gives the controller one chance per flight to change the ball&rsquo;s motion, so steering there is a per-bounce rule. Each impact sends the ball 70% of the way back toward the target, plus a slowly learned correction for any steady drift, and the tilt and twist rate that produce it are solved from the impact equation in three dimensions. Each catch hands the ball back to the LQR.</p>
+<p>While the ball is in the air, the controller replans the next impact on every tick, 500 times a second, from the latest estimate of the ball. Each plan works out when and where the ball will reach the plate, the velocity it should leave with, and the tilt and twist rate that give it that velocity. The plan stops changing 25&nbsp;ms before the impact. With 17&nbsp;ms of camera delay, nothing measured after that can improve it much, and a change that late would only jolt the plate.</p>
+
+<p><strong>The flight.</strong> In the air the ball feels gravity and quadratic drag,</p>
+\[ \dot{\mathbf{v}} = \mathbf{g} - k_\text{drag}\,\lVert\mathbf{v}\rVert\,\mathbf{v}, \qquad k_\text{drag} = 0.126\ \text{m}^{-1} , \]
+<p>which gives a terminal speed \(v_t = \sqrt{g/k_\text{drag}} = 8.8\)&nbsp;m/s. To find the impact, the controller integrates this forward in 0.5&nbsp;ms steps until the bottom of the ball reaches the plate, taken at its planned tilt and the idle twist, and interpolates the crossing. For a flight straight up and down the same model has closed forms. The speed needed to reach an apex \(h\), and the time to rise and fall back to the same height, are</p>
+\[ v_0(h) = v_t\sqrt{e^{2gh/v_t^2} - 1} , \qquad T(h) = \frac{v_t}{g}\left[\arctan\frac{v_0}{v_t} + \operatorname{arccosh} e^{gh/v_t^2}\right] . \]
+<p>The controller uses \(v_0(h)\) to turn the height I ask for into a speed, and \(T\) for how long the ball will be in the air. At these heights drag hardly matters to the ball. It changes the speed for a 100&nbsp;mm bounce by 0.6% and the flight time by less than a millisecond. It matters more to the plate. The ball comes back down a little slower than it went up (1.39&nbsp;m/s against 1.41 at 100&nbsp;mm), and the plate&rsquo;s speed is a small difference between those two large speeds, so drag adds about 10% to a steady strike at 100&nbsp;mm and 37% at 350&nbsp;mm.</p>
+
+<p><strong>The impact.</strong> The impact model is the one from the first post, in three dimensions. With \(\mathbf{n}\) the plate&rsquo;s unit normal, \(\mathbf{u}\) the velocity of the surface at the contact point and \(\mathbf{v}^-\) the ball&rsquo;s velocity as it arrives, the relative velocity \(\mathbf{r} = \mathbf{v}^- - \mathbf{u}\) splits into a normal part, which reverses and is scaled by \(e_n\), and a tangential part, which is scaled by \(e_t\):</p>
+\[ \mathbf{v}^+ = \mathbf{u} - e_n\,(\mathbf{r}\cdot\mathbf{n})\,\mathbf{n} + e_t\,\big(\mathbf{r} - (\mathbf{r}\cdot\mathbf{n})\,\mathbf{n}\big) . \]
+<p>The restitution \(e_n\) is the one the controller learns, about 0.89, and \(e_t = 0.6\) is fixed. The model ignores spin. At the moment of impact the plate is always at the idle twist, so the impact height is fixed, and the controller chooses only the tilt \((n_x, n_y)\) and the twist rate \(\omega\). (In this section \(\mathbf{u}\) and \(\omega\) are the plate&rsquo;s velocity and its twist rate, not the LQR&rsquo;s command and filter frequency.) The surface velocity is \(\mathbf{u} = \mathbf{D}\,\omega\), where \(\mathbf{D}\) is how far the contact point moves per radian of twist, found from the kinematics by a finite difference. Its vertical part is 0.12&nbsp;m/rad, the slope of the plate&rsquo;s height against twist at the 20&deg; idle. Its horizontal part is the twist dragging the surface sideways under the ball. At 50&nbsp;mm from the centre the surface moves sideways at 0.4 times its vertical speed, and the ball keeps \(1 - e_t = 40\%\) of that.</p>
+<p>For small tilts the outgoing sideways speed works out to roughly</p>
+\[ \mathbf{v}^+_h \approx e_t\,\mathbf{v}^-_h + (e_n + e_t)\,\lvert r_n\rvert\,\mathbf{n}_h + (1 - e_t)\,\mathbf{u}_h , \]
+<p>so the ball keeps 60% of the sideways speed it came in with, and the tilt supplies the rest. In a 100&nbsp;mm bounce the ball meets the plate at \(\lvert r_n\rvert \approx 1.5\)&nbsp;m/s, so each degree of tilt adds about 4&nbsp;cm/s of sideways speed, or 11&nbsp;mm of travel over the 0.29&nbsp;s flight. The 6&deg; tilt limit allows about 7&nbsp;cm of correction per bounce.</p>
+<p>The controller doesn&rsquo;t use that approximation. It picks the \(\mathbf{v}^+\) it wants (below) and solves the full equation, three equations in \(n_x\), \(n_y\) and \(\omega\), with Newton&rsquo;s method and a finite-difference Jacobian. Where and when the ball lands depends on the tilt, so it repeats the prediction and the solve four times. Then it clips the tilt to 6&deg; and the plate&rsquo;s speed \(u_z = D_z\,\omega\) to between \(-0.05\) and \(+0.8\)&nbsp;m/s.</p>
+
+<p><strong>What to ask for.</strong> Vertically, the ball should leave at the speed for the height I asked for, plus a bias \(b\) that a slow loop learns, and never slower than a 30&nbsp;mm bounce:</p>
+\[ v^+_z = \max\!\big(v_0(h_\text{ref}) + b,\; v_0(30\ \text{mm})\big) . \]
+<p>Sideways, it should land 70% of the way back to the target, plus a second bias \(\mathbf{c}\) for steady drift. With \(\mathbf{p}_k\) where the ball meets the plate at impact \(k\) and \(T_f\) the flight time of the rebound,</p>
+\[ \mathbf{v}^+_h = 0.7\,\frac{\mathbf{p}_\text{target} - \mathbf{p}_k}{T_f} + \mathbf{c}_k , \qquad \mathbf{c}_{k+1} = \mathbf{c}_k + 0.15\ \text{s}^{-1}\,\big(\mathbf{p}_\text{target} - \mathbf{p}_k\big) , \]
+<p>with \(\mathbf{c}\) clamped to &plusmn;0.3&nbsp;m/s.</p>
+
+<p><strong>The two loops.</strong> Both biases are integrators that update once per impact, so each closes a small discrete-time loop whose time step is a bounce. Sideways, with the target at zero and \(\mathbf{p}_{k+1} = \mathbf{p}_k + \mathbf{v}^+_h\,T_f\), each axis is</p>
+\[ \begin{bmatrix} p_{k+1} \\ c_{k+1} \end{bmatrix} = \begin{bmatrix} 0.3 & T_f \\ -0.15 & 1 \end{bmatrix} \begin{bmatrix} p_k \\ c_k \end{bmatrix} + \begin{bmatrix} T_f\,d \\ 0 \end{bmatrix} , \]
+<p>where \(d\) is any steady sideways error the model doesn&rsquo;t know about, such as a plate that isn&rsquo;t quite level. The characteristic polynomial is \(z^2 - 1.3\,z + 0.3 + 0.15\,T_f\). At 100&nbsp;mm (\(T_f = 0.29\)&nbsp;s) its roots are 0.37 and 0.93. The fast root is the 70% rule: a ball that lands 50&nbsp;mm off centre lands 15&nbsp;mm off on the next bounce and 2&nbsp;mm off on the one after. The slow root is the integral. It costs an overshoot of about 4&nbsp;mm that takes several seconds to fade, and in return \(c\) settles at \(-d\), so a steady drift leaves no steady offset. Longer flights pull the slow root in, to 0.91 at 170&nbsp;mm and 0.86 at 350&nbsp;mm.</p>
+<p>The height loop is simpler. After each apex the controller compares the height it measured, \(h_k\), with the one it asked for, and nudges \(b\) by the difference in speed:</p>
+\[ b_{k+1} = b_k + 0.3\,\big(v_0(h_\text{ref}) - v_0(h_k)\big) , \]
+<p>clamped to between \(-0.15\) and \(+0.3\)&nbsp;m/s. While a strike is being limited, \(b\) can only move back toward zero, so it can&rsquo;t wind up. If every rebound comes out \(w\) faster than planned, then \(v_0(h_k) = v_0(h_\text{ref}) + b_k + w\) and \(b_{k+1} = 0.7\,b_k - 0.3\,w\): a single pole at 0.7, and \(b\) settles at \(-w\) within a few bounces. For scale, a rebound 0.1&nbsp;m/s too fast at 100&nbsp;mm is \(v\,\delta v/g \approx 14\)&nbsp;mm too high.</p>
+
+<p><strong>Learning the restitution.</strong> Between 30 and 60&nbsp;ms after each impact where the ball arrived faster than 0.4&nbsp;m/s, the controller takes its estimate of the ball&rsquo;s velocity, runs it back to the moment of impact through gravity and drag, and updates</p>
+\[ \hat{e} = -\frac{\mathbf{n}\cdot(\mathbf{v}^+ - \mathbf{u})}{\mathbf{n}\cdot(\mathbf{v}^- - \mathbf{u})} , \qquad e_n \leftarrow e_n + 0.15\,\big(\hat{e} - e_n\big) , \]
+<p>with \(\hat{e}\) clamped to 0.5&ndash;0.98. That is a low-pass filter with a time constant of about six impacts.</p>
+
+<p><strong>The strike.</strong> A plan fixes the impact time and the twist rate \(\omega\) at that moment, with the plate passing through the idle twist \(\psi_0\). The twist follows a chain of quintics. Each new plan starts from the current position, velocity and acceleration of the old one, so replanning never makes the command jump. With a stroke time \(T_s = 80\)&nbsp;ms, the plate first winds up to</p>
+\[ \psi_\text{pre} = \psi_0 - \tfrac{1}{2}\,\omega\,T_s \]
+<p>and stops there, then strikes from rest to \((\psi_0, \omega)\) with zero acceleration at the impact. A quintic that starts at rest with zero acceleration and travels \(\tfrac{1}{2}\omega T_s\) reduces to</p>
+\[ \psi(s) = \psi_\text{pre} + \omega\,\frac{s^3}{T_s^2} - \frac{\omega}{2}\,\frac{s^4}{T_s^3} , \qquad \ddot{\psi}(s) = \frac{6\,\omega}{T_s}\,\frac{s}{T_s}\Big(1 - \frac{s}{T_s}\Big) , \]
+<p>so the stroke&rsquo;s acceleration is a parabola that peaks at \(1.5\,\omega/T_s\) halfway through and is back to zero at the impact. (If a plan comes too late for a wind-up, one quintic goes straight to the impact.) After the impact the plate brakes to a stop over \(T_d = \min\big(u/2.5g,\; 2 \times 0.08\ \text{rad}/\omega\big)\), clamped to 20&ndash;100&nbsp;ms, and then returns to idle over 0.15&nbsp;s. The return rarely runs to the end. From 30&nbsp;ms after the impact the planner is already working on the next bounce, and the next wind-up replaces it. The cranks get the twist and tilt through the inverse kinematics, with their rates, and with torque feedforward for gravity and the plate&rsquo;s inertia.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/one-strike.png" alt="Two plots over 400 milliseconds centred on one impact. Top: the ball's height above the plate, falling from 100 millimetres to zero and rising back to 100. Bottom: the plate's vertical speed, commanded in black and measured in orange, which dips to about minus 0.08 metres per second during the wind-up, rises through the 80 millisecond strike to 0.12 at the impact, drops to zero within about 20 milliseconds, then dips again for the next wind-up" width="1280" height="919" loading="lazy" style="background: #fff">
+  <figcaption>One 100&nbsp;mm bounce from the dark run. The plate&rsquo;s speed is at the point under the ball, from the commanded and measured crank angles. The plate winds up, strikes through the impact in 80&nbsp;ms, brakes, and goes straight into the next wind-up.</figcaption>
+</figure>
+
+<p>For a steady bounce the model gives these numbers, with \(e_n = 0.89\):</p>
+
+<table class="specs">
+  <tr><th>50&nbsp;mm</th><td>Ball leaves at 0.99&nbsp;m/s, 0.20&nbsp;s flight. Plate at 0.061&nbsp;m/s (29&deg;/s of twist), 1.2&deg; wind-up, 1.1&nbsp;m/s&sup2; peak in the stroke</td></tr>
+  <tr><th>100&nbsp;mm</th><td>1.41&nbsp;m/s, 0.29&nbsp;s. Plate at 0.090&nbsp;m/s (43&deg;/s), 1.7&deg;, 1.7&nbsp;m/s&sup2;</td></tr>
+  <tr><th>170&nbsp;mm</th><td>1.85&nbsp;m/s, 0.37&nbsp;s. Plate at 0.126&nbsp;m/s (60&deg;/s), 2.4&deg;, 2.4&nbsp;m/s&sup2;</td></tr>
+  <tr><th>350&nbsp;mm</th><td>2.68&nbsp;m/s, 0.53&nbsp;s. Plate at 0.21&nbsp;m/s (100&deg;/s), 4.0&deg;, 3.9&nbsp;m/s&sup2;</td></tr>
+  <tr><th>Strike limit</th><td>Plate at 0.8&nbsp;m/s (380&deg;/s), 15&deg; wind-up (the most allowed), 15&nbsp;m/s&sup2;</td></tr>
+</table>
+
+<p>A steady bounce is gentle. The sharpest part of it is the brake, which stops the plate in 20&nbsp;ms, about 7&nbsp;m/s&sup2; at 100&nbsp;mm, after the ball has already gone. The hard cases are changes: the launch, a catch, a song switching between short and long notes, and plans that change late in the flight.</p>
+
+<p><strong>Late changes.</strong> The estimate of the ball keeps improving while it flies, so the plan keeps moving, and a change in \(\omega\) late in the flight takes a violent stroke. Before it accepts a new plan for the twist, the controller checks its peak acceleration between now and the impact. Above 150&nbsp;rad/s&sup2; (about 18&nbsp;m/s&sup2; at the plate) it tries the same strike at 90% of the speed, then 80%, and so on until one fits, or keeps the strike already under way if that asks less. A softer strike gives a lower bounce, and the next one makes up for it. The tilt is limited the same way. It moves to the planned tilt along a rest-to-rest quintic that ends 15&nbsp;ms before the impact. That quintic&rsquo;s acceleration peaks at \(10/\sqrt{3}\;\Delta n/T^2 \approx 5.77\,\Delta n/T^2\), so with a cap of 40&nbsp;rad/s&sup2; the tilt goes only part of the way, \(\Delta n \le 40\,T^2/5.77\), when time is short. The next bounce corrects the rest.</p>
+
+<p><strong>Launch, pump-up and catch.</strong> The launch starts with the ball resting on the plate. The plate dips 30&nbsp;mm over \(\max\big(0.15,\ \sqrt{5.77 \times 0.03/0.6g}\big) = 0.17\)&nbsp;s, slowly enough that it never falls away faster than 0.6&nbsp;g, so the ball stays on. Then it strikes up the same 30&nbsp;mm in \(2 \times 0.03/0.7 = 86\)&nbsp;ms with the stroke quintic above, reaching 0.7&nbsp;m/s at the idle height. The stroke peaks at 1.25&nbsp;g, so the ball is pressed into the plate at 2.25&nbsp;g. After that the plate brakes at 2&nbsp;g. The ball leaves as soon as the plate slows faster than gravity, at about 0.7&nbsp;m/s, which by the model is a 25&nbsp;mm hop. From there the controller pumps up. Each strike asks for at most twice the last apex plus 20&nbsp;mm, so it asks for the full 100&nbsp;mm on the second strike.</p>
+<p>On the robot the launch hits the torque limit and the ball goes higher than the model says, 66&nbsp;mm in the run below. The pump-up starts from whatever apex it gets. The first few bounces scatter by up to 17&nbsp;mm while the restitution estimate moves from 0.91 to 0.89, and from the eighth bounce on the apex stays within 4&nbsp;mm of the 100&nbsp;mm I asked for.</p>
+
+<figure>
+  <img src="../../images/ball-bounce/launch-to-steady.png" alt="The ball's height above the plate for four seconds from the start of a launch. A hop to 66 millimetres, then bounces of 91, 108, 82, 117 and 106, then a run of bounces between about 93 and 102 millimetres around a dashed line at 100" width="1280" height="640" loading="lazy" style="background: #fff">
+  <figcaption>A launch and the first bounces after it, from the camera measurements of the dark run, each at its exposure time.</figcaption>
+</figure>
+
+<p>Catching uses the same planner, asking for a rebound of zero in all three directions. Vertically, \(v^+ = 0\) gives \(u = e_n\,v^-/(1+e_n)\), a plate moving down, at 0.65&nbsp;m/s for a ball falling from 100&nbsp;mm. The plate meets it, brakes at no more than 0.8&nbsp;g, and stays where it stopped, because rising back under a ball that is still hopping would throw it up again. Hops that arrive slower than 0.4&nbsp;m/s are left to die out, and once the ball rests the LQR takes over.</p>
 
 <h2>Next</h2>
 <p>Next is a counting game: bounce the ball once and catch it, then twice, and so on up to ten.</p>
