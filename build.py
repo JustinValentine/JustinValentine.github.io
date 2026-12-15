@@ -66,6 +66,10 @@ GISCUS = {
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 KATEX = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/"
+MATH_HEAD = f"""
+    <link rel="stylesheet" href="{KATEX}katex.min.css">
+    <script defer src="{KATEX}katex.min.js"></script>
+    <script defer src="{KATEX}contrib/auto-render.min.js" onload="renderMathInElement(document.body, {{delimiters: [{{left: '\\\\[', right: '\\\\]', display: true}}, {{left: '\\\\(', right: '\\\\)', display: false}}]}})"></script>"""
 
 
 def esc(s):
@@ -294,10 +298,7 @@ def build_post(p, posts):
       </article>"""
     head = ""
     if p.math:
-        head = f"""
-    <link rel="stylesheet" href="{KATEX}katex.min.css">
-    <script defer src="{KATEX}katex.min.js"></script>
-    <script defer src="{KATEX}contrib/auto-render.min.js" onload="renderMathInElement(document.body, {{delimiters: [{{left: '\\\\[', right: '\\\\]', display: true}}, {{left: '\\\\(', right: '\\\\)', display: false}}]}})"></script>"""
+        head = MATH_HEAD
     out = os.path.join(ROOT, "posts", p.slug)
     os.makedirs(out, exist_ok=True)
     write(os.path.join(out, "index.html"), page(p.title, body, 2, description=re.sub("<[^>]+>", "", p.summary), head_extra=head, path=f"posts/{p.slug}/", image=p.image, og_type="article"))
@@ -388,8 +389,8 @@ def build_wrist():
     body = open(os.path.join(ROOT, "src", "wrist.html"), encoding="utf-8").read().rstrip()
     os.makedirs(os.path.join(ROOT, "wrist"), exist_ok=True)
     write(os.path.join(ROOT, "wrist", "index.html"), page(
-        "A haptic wrist for the WAM", body, 1, path="wrist/", image="images/wrist-front.jpg",
-        description="The Alberta wrist is a three-axis, cable-driven force-feedback wrist for the Barrett WAM, built with Barrett Technology and shown at IROS 2026: what it's for, how it works, what it measures and where to read more."))
+        "A haptic wrist for the WAM", body, 1, path="wrist/", image="images/wrist-front.jpg", head_extra=MATH_HEAD,
+        description="The Alberta wrist is a three-axis, cable-driven force-feedback wrist for the Barrett WAM, built with Barrett Technology and shown at IROS 2026: what it's for, why it's built the way it is, what it measures and where to read more."))
 
 
 def build_redirect(path, target, label):

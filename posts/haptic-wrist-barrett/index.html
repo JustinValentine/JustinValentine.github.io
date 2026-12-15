@@ -154,9 +154,9 @@
 </figure>
 <p>Then there&rsquo;s the ratio. The torque I asked for sets a floor and the rotor inertia sets a ceiling. With two motors sharing two axes:</p>
 \[ \begin{aligned}
-\text{peak torque:}\quad & N \ge \frac{\hat\tau}{2\tau_\text{peak}} = 3.6 \\
-\text{continuous torque:}\quad & N \ge \frac{\bar\tau_\text{FE} + \bar\tau_\text{UR}}{2\tau_\text{rated}} = 8.3 \\
-\text{rotor inertia:}\quad & N \le \sqrt{\frac{0.1\,J_\text{hand}}{2J_m}} = 4.8
+\text{peak:}\ \  & N \ge \frac{\hat\tau}{2\tau_\text{peak}} = 3.6 \\
+\text{continuous:}\ \  & N \ge \frac{\bar\tau_\text{FE} + \bar\tau_\text{UR}}{2\tau_\text{rated}} = 8.3 \\
+\text{inertia:}\ \  & N \le \sqrt{\frac{0.1\,J_\text{hand}}{2J_m}} = 4.8
 \end{aligned} \]
 <p>for 7&nbsp;N&middot;m of peak \(\hat\tau\), 2.5&nbsp;N&middot;m of continuous \(\bar\tau\) on both axes at once, and rotors that add no more than a tenth of a 25&nbsp;kg&middot;cm&sup2; hand. You can&rsquo;t be above 8.3 and below 4.8, so something has to give. The 7.51 in the wrist is closer to the torque side. On the bench the rotors came out to 19% of the inertia on FE and 27% on UR, so by now the links and pulleys weigh more than the motors do, and a lighter rotor wouldn&rsquo;t help much.</p>
 <p>The other thing a reduction multiplies is cogging, the torque that pulls a rotor toward certain angles as its magnets pass the iron in the stator. The first version of this post ranked it below rotor inertia, since in principle you can measure it and cancel it. I don&rsquo;t think that&rsquo;s right anymore. In the closest case I could find to this wrist, a motor from the same family behind a 10:1 cable drive, the best correction table took out 39% of the ripple in RMS but only 15% peak to peak, and half of the models tried made it worse. Neither of my wrists compensates it. So cogging has to be dealt with when you pick the motor and the ratio, the same as inertia.</p>
