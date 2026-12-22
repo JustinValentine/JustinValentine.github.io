@@ -122,9 +122,21 @@
 <p>To move the hand, the controller turns \(a_y\) and the forward/back acceleration \(a_x\) into a path for all seven joints. The torque for that path comes from the wam-mjx model, with the pole included.</p>
 
 <h2>The catch and the balance</h2>
-<p>Near the top the balance controller takes over. Forward/back and sideways are treated as two separate problems, each with the lean of the pole \(\phi\), its rate, and the position, velocity and acceleration of the hand:</p>
-\[ \mathbf s = (\,\phi,\ \dot\phi,\ x,\ \dot x,\ a_x\,), \qquad \dot a_x = -\mathbf K\,\mathbf s \]
-<p>\(\mathbf K\) is a standard LQR gain. The output is the hand&rsquo;s jerk because the arm can&rsquo;t change its acceleration instantly, and asking it to only makes it shake. The arm also answers about 10&nbsp;ms late.</p>
+<p>Near the top the balance controller takes over. Forward/back and sideways are treated as two separate problems with the same equations. With \(\phi\) the lean of the pole from upright, \(x\) the position of the hand in that direction and \(a\) its acceleration, a small lean follows</p>
+\[ \ddot\phi = \frac{g\,\phi - a}{\ell} \]
+<p>The first term is the pole falling. Left alone, a lean doubles about every 0.19&nbsp;s. The second is the only thing I can do about it, which is to accelerate the hand toward the side the pole is falling to.</p>
+<p>The arm can&rsquo;t change its acceleration instantly, and asking it to only makes it shake. So the acceleration is part of the state, and what the controller picks is how fast it changes, the jerk \(u\):</p>
+\[ \mathbf s = (\,\phi,\ \dot\phi,\ x,\ \dot x,\ a\,) \]
+\[ \begin{aligned} \dot{\mathbf s} &= \Big(\,\dot\phi,\ \frac{g\,\phi - a}{\ell},\ \dot x,\ a,\ u\,\Big) \\ &= \mathbf A\,\mathbf s + \mathbf B\,u \end{aligned} \]
+<p>The gains come from LQR. You choose what to penalise, and it gives you the \(u = -\mathbf K\,\mathbf s\) that makes the total as small as possible. In radians, metres and seconds, I used</p>
+\[ \begin{aligned} J = \int \big(\, & \phi^2 + 4\,x^2 + 0.15\,\dot x^2 \\ & + 0.12\,a^2 + 3\times10^{-5}\,u^2 \,\big)\, dt \end{aligned} \]
+<p>and that gives</p>
+\[ \mathbf K = (-3129,\ -836,\ -365,\ -429,\ 74) \]
+<p>I got to those weights by trying a number of them in simulation, on arms that were late, soft or shaky and with a camera that was slightly off.</p>
+<p>The sign on \(x\) looks wrong at first. If the hand is too far to the right, the controller pushes it further right. But that tips the pole to the left, and then the hand has to go left to stay under it, which is how it gets back to the middle.</p>
+<p>On paper, a pole let go at 3&deg; costs about 11&nbsp;cm of hand travel, and the loop stays stable with up to 18&nbsp;ms of delay. The arm answers about 10&nbsp;ms late, so there is some room left, but not a lot.</p>
+<p>At the catch the hand is usually not in the middle, and pulling it straight back would be a big disturbance. So the controller works on the difference from a smooth path \(\mathbf s_r\) that starts where the hand is and ends in the middle four seconds later, with the lean the pole needs along the way:</p>
+\[ u = u_r - \mathbf K\,(\mathbf s - \mathbf s_r), \qquad \phi_r = \frac{a_r}{g} \]
 <p>Deciding when to catch is simple enough. At every step the controller asks: if I switched to balancing right now, where would the hand end up? It runs its own prediction forward, and if the hand stays inside its box with 14&nbsp;cm to spare and the pole never leans more than about 17&deg;, it switches. Otherwise it keeps pumping and tries again on the next pass.</p>
 <p>All of this needs the angle and the rate of the pole, and those come from a Kalman filter that carries a model of the pendulum along and corrects it with whatever sensor is available. Which brings me to the sensor.</p>
 
@@ -141,7 +153,9 @@
 
 <h2>The camera</h2>
 <p>So I added a camera, as a crutch. It is a FLIR Blackfly S in front of the arm that takes about 115 pictures a second, and it looks for a printed ArUco marker on the weight. I calibrated the lens with the board from the <a href="../ball-balancing-robot-on-hardware/index.html">ball-balancing robot</a>. The arm already knows where its hand is, so the marker is all that is missing to work out the pole&rsquo;s direction.</p>
-<p>Each picture is about 9&nbsp;ms old by the time the controller gets to use it. The filter handles that by staying that far behind on purpose, correcting itself with the picture at the time it was taken, and then predicting forward to now.</p>
+<p>Each picture is about 9&nbsp;ms old by the time the controller gets to use it. The filter handles that by staying that far behind on purpose, correcting itself with the picture at the time it was taken, and then predicting forward to now. In between pictures it runs the pendulum equation with the hand&rsquo;s acceleration, which is known. The lean \(z\) in a picture is taken to be</p>
+\[ z = \phi + b + \text{noise} \]
+<p>with \(b\) a constant offset that the filter estimates along with the lean. It can do that because a pole that stays up over a hand that isn&rsquo;t accelerating has to be vertical, whatever the camera says. That matters, because with these gains the hand would settle 15&nbsp;cm off for every degree of constant error (\(3129/365\) metres per radian).</p>
 
 <figure>
   <img src="../../images/wam-swing-up/control-camera.jpg" alt="Left: a grey picture of a hand holding a calibration board with the base of the WAM behind it. Right: an outline of the camera's picture with the marker's path in it, a big circle around the hand that almost touches the right edge" width="1939" height="880" loading="lazy">
@@ -196,9 +210,18 @@
 </figure>
 
 <p>This one was my own correction. The software subtracts a small lean error that depends on where the hand is. I had changed that number just before this run, based on slow data where the hand hardly moved, and it was wrong. For every 10&nbsp;cm the hand went forward, the pole seemed to lean forward by another 1.2&deg;, so the hand went further forward to get under it. The rocking itself turned out to be a much better measurement of the error than any of the quiet runs. With a new number from that log, it went down to about 0.4&deg;.</p>
+<p>The offset \(b\) can&rsquo;t help here, because the error moves with the hand. If the camera reads \(c\,x\) too much, the controller behaves as if two of its gains were different:</p>
+\[ K_x \to K_x + c\,K_\phi, \quad K_{\dot x} \to K_{\dot x} + c\,K_{\dot\phi} \]
+<p>With 1.2&deg; per 10&nbsp;cm, \(K_x\) goes from &minus;365 to about &minus;1020. The equations then rock at 0.65&nbsp;Hz and take almost three times as long to settle. The arm rocked at 0.60&nbsp;Hz. On the arm it also grew, which the equations don&rsquo;t do, so something I left out of them takes away the rest of the damping.</p>
 
 <h2>Two clean runs</h2>
 <p>The next two runs both worked. The first caught the pole 17.6&nbsp;seconds after the pumping started and balanced it for 48 seconds, and the second caught it after 18.5&nbsp;seconds and balanced it for 25. Both ended when I pressed Enter, and then the arm swings the pole back down and brakes it. On the way up the forward/back angle stayed under 2&deg; both times. Once settled, the hand moves around by a centimetre or so.</p>
+<p>The same kind of error was still there sideways, about 1&deg; per 10&nbsp;cm, and I only noticed afterwards. It shows in the catch. The equations without it bring the hand back slowly along the planned path. With it they do nearly what the arm did, which is to rush back to the middle and swing out again.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/catch.png" alt="Two plots over the 4 seconds after the catch: the lean of the pole and the position of the hand. The arm's lines swing back and forth a couple of times. The equations with the camera error follow them closely, and the ones without it do not" width="1536" height="560" loading="lazy" style="background: #fff">
+  <figcaption>The first of the two catches, sideways. The lean is what the camera reads. Both sets of equations start from where the arm was at the catch and include its 10&nbsp;ms lag. The camera error in the black line comes from the balancing in that day&rsquo;s runs.</figcaption>
+</figure>
 <p>Here is the second one again, next to everything the controller knew at the time.</p>
 
 <figure>
