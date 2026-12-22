@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Swinging up and balancing a pole with the WAM | Justin Valentine</title>
+    <meta name="description" content="The WAM swings a pole up from hanging, catches it and balances it. This is about wam-mjx, the model of the arm behind it, the controller, and the two times the pole hit the robot before it worked.">
+    <link rel="canonical" href="https://justinvalentine.ca/posts/wam-swing-up/">
+    <meta property="og:site_name" content="Justin Valentine">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="Swinging up and balancing a pole with the WAM">
+    <meta property="og:description" content="The WAM swings a pole up from hanging, catches it and balances it. This is about wam-mjx, the model of the arm behind it, the controller, and the two times the pole hit the robot before it worked.">
+    <meta property="og:url" content="https://justinvalentine.ca/posts/wam-swing-up/">
+    <meta property="og:image" content="https://justinvalentine.ca/images/wam-swing-up/cover.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="../../favicon.ico" sizes="any">
+    <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+    <link rel="stylesheet" href="../../css/style.css">
+    <link rel="alternate" type="application/rss+xml" title="Justin Valentine" href="../../index.xml">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '\\[', right: '\\]', display: true}, {left: '\\(', right: '\\)', display: false}]})"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="site-title" href="../../index.html">Justin Valentine</a>
+        <div class="nav-links">
+          <a href="../../topics/index.html">Topics</a>
+          <a href="../../about/index.html#papers">Papers</a>
+          <a href="../../about/index.html">About</a>
+          <a href="../../cv.pdf">CV</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <article class="post">
+        <header class="post-header">
+          <h1>Swinging up and balancing a pole with the WAM</h1>
+          <p class="post-meta">December 21, 2026 &middot; <a href="../../topics/control/index.html">Control</a>, <a href="../../topics/simulation/index.html">Simulation</a>, <a href="../../topics/vision/index.html">Computer vision</a></p>
+        </header>
+        <div class="post-content">
+<figure>
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/wam-swing-up/swing-up.jpg" width="1300" height="830">
+    <source src="../../images/wam-swing-up/swing-up.mp4" type="video/mp4">
+  </video>
+  <figcaption>Left: the arm swinging the pole up and catching it, at normal speed. Right: the same run replayed in MuJoCo from the arm&rsquo;s log.</figcaption>
+</figure>
+
+<p>The WAM can now swing a pole up from hanging, catch it at the top and keep it there. Nothing drives the pole. It sits on a pair of bearings at the end of the arm, and the only thing the arm can do about it is move its hand. Today it worked twice in a row, after an earlier try where it caught the pole and then slowly rocked itself out of control, and two before that where the pole hit the robot.</p>
+<p>There are two parts to this post. The first is <a href="https://github.com/JustinValentine/wam-mjx">wam-mjx</a>, a model of the WAM that I fitted to our real arm so that I could work on things like this in simulation. The second is the controller, and what happened when it met the real arm.</p>
+
+<h2>Modelling the arm</h2>
+<p>The WAM is driven by cables. Each motor turns between 18 and 42 times as far as its joint does, and everything between the two (cables, pulleys, bearings) rubs a little. The arm&rsquo;s own library, <a href="https://github.com/BarrettTechnology/libbarrett">libbarrett</a>, comes with the mass and inertia of every link from the catalogue, but it has no friction in it. For holding the arm up that is fine. For a simulator it isn&rsquo;t, because a controller that looks great on a frictionless arm can be pretty bad on the real one.</p>
+<p>To get the masses and inertias of the first four links I had the arm run three 60-second trajectories that shake all of them at once, and fitted the model to the torques. The fit is a convex one with constraints that keep every link physically possible, along the lines of <a href="https://doi.org/10.1109/LRA.2017.2729659">Wensing, Kim and Slotine</a>. Without the constraints a fit like this is quite happy to give you a link with negative mass.</p>
+<p>The friction took more thought. The usual model is a constant that flips sign when the joint changes direction. On the WAM it doesn&rsquo;t flip. After a reversal the friction builds up gradually, and what matters is how far the motor has turned since, not how fast it is going. So each motor gets a handful of springs, each in series with a slider that lets go at a set force:</p>
+\[ \tau_f = \sum_i w_i\,\frac{z_i}{\delta_i}, \qquad |z_i| \le \delta_i \]
+<p>where \(z_i\) is the stretch of spring \(i\). It follows the motor until it reaches \(\delta_i\), and from there on it slides and gives a constant \(w_i\). These are called Jenkins elements, and a few of them with different \(\delta_i\) give a nice rounded loop. Joints 2 and 3 are driven by two motors together through a cable differential, so they get an extra set of their own.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/friction-element.png" alt="Left: a sliding block joined to the motor through a spring. Right: friction against motor angle, a closed loop with sloped, cornered sides and flat top and bottom" width="1412" height="503" loading="lazy" style="background: #fff">
+  <figcaption>One friction element, and the loop that three of them make as the motor goes back and forth.</figcaption>
+</figure>
+
+<p>Two more things came out of the data. The arm&rsquo;s torques aren&rsquo;t quite in newton metres: when it says 1&nbsp;N&middot;m, about 0.8 comes out. I checked that with known weights, and the gravity terms in the fit say the same. Joint 1 also carried a steady 0.45&nbsp;N&middot;m of torque that has nothing to do with the pose. I put it in as a constant, though it was gone when I looked again after tensioning the cables, so I don&rsquo;t fully trust it.</p>
+<p>To see whether any of this is right, I played slow back-and-forth tests through the simulator. They were recorded ten days after the fitting data and the fit never saw them. The simulated arm runs a copy of libbarrett&rsquo;s position controller, so I can compare the torque it asks for with what the real one asked for.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/friction-loops.png" alt="Two plots of commanded torque against joint angle. The arm and wam-mjx trace nearly the same wide loop. libbarrett's model is a flat line, through the middle for joint 1 and about 3 newton metres too high for joint 2" width="1503" height="711" loading="lazy" style="background: #fff">
+  <figcaption>One slow trip there and back for joint 1 and joint 2. The height of the loop is the friction. The small teeth on the arm&rsquo;s line aren&rsquo;t in the model.</figcaption>
+</figure>
+
+<table class="specs">
+  <tr><th>Torque error (N&middot;m)</th><td>Joint 1</td><td>Joint 2</td><td>Joint 3</td><td>Joint 4</td></tr>
+  <tr><th>wam-mjx</th><td>0.07</td><td>0.35</td><td>0.47</td><td>0.20</td></tr>
+  <tr><th>wam-mjx, no friction</th><td>1.83</td><td>1.01</td><td>0.80</td><td>0.39</td></tr>
+  <tr><th>Catalogue model</th><td>1.83</td><td>5.26</td><td>2.47</td><td>0.42</td></tr>
+</table>
+
+<p>Those are medians over the twelve slow tests. The simulator is written for MuJoCo&rsquo;s JAX version, so it can run a lot of arms at the same time on a graphics card, each with slightly different friction, torque scale and delay. The wrist is still mostly catalogue values, and the stretch of the cables is a first estimate.</p>
+
+<h2>The pole</h2>
+<p>The pole is a pine dowel with a stack of steel nuts on the end. It sits in a printed mount with two bearings, on the far side of the arm&rsquo;s force/torque sensor. Sideways it can go all the way around. Forward and back it only has about 42&deg; before it runs into the mount, so the swing-up has to happen sideways, and the forward and back angle has to stay small the whole time.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/rig.jpg" alt="Left: the WAM holding a wooden pole upright, with labels for the steel nuts and marker, the dowel, the bearing and the force sensor. Right: the black printed mount up close, with the pole hanging from it" width="1968" height="1000" loading="lazy">
+  <figcaption>The arm with the pole balanced, and the mount up close with the pole hanging.</figcaption>
+</figure>
+
+<table class="specs">
+  <tr><th>Pole</th><td>3/4 inch pine dowel, about 0.75&nbsp;m from the bearing to the top of the nuts</td></tr>
+  <tr><th>Swings like</th><td>A 0.71&nbsp;kg weight on a 0.70&nbsp;m string, 1.68&nbsp;s per swing when the swings are small</td></tr>
+  <tr><th>Room for the hand</th><td>27&nbsp;cm forward, 25&nbsp;cm back and 30&nbsp;cm to each side</td></tr>
+  <tr><th>Controller</th><td>C++ on libbarrett, 500 times a second</td></tr>
+</table>
+
+<h2>The swing-up</h2>
+<p>Take just the sideways swing first. With \(\theta\) the angle from hanging, \(\ell\) the length and \(a_y\) the sideways acceleration of the hand,</p>
+\[ \ell\,\ddot\theta = -g\sin\theta - a_y\cos\theta \]
+<p>The usual trick (<a href="https://doi.org/10.1016/S0005-1098(99)00140-5">&Aring;str&ouml;m and Furuta</a> have a nice paper on it) is to forget about the angle and control the energy instead. Measured in pole lengths of height it is</p>
+\[ E = \frac{\ell}{2g}\,\dot\theta^2 + 1 - \cos\theta \]
+\[ \dot E = -\frac{a_y}{g}\,\dot\theta\cos\theta \]
+<p>so \(E\) is 0 when the pole hangs still, 1 when it has just enough to reach horizontal, and 2 when it has just enough to reach the top. The last equation says how to add some: accelerate the hand against the way the weight is moving. It works best at the bottom, where the pole is fastest, and does nothing at all when the pole is horizontal.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/pump.png" alt="Two drawings of a hanging pole at the bottom of its swing. When the weight moves right the hand accelerates left, and when it moves left the hand accelerates right" width="1337" height="538" loading="lazy" style="background: #fff">
+  <figcaption>Pumping. The hand always accelerates against the weight as it comes through the bottom.</figcaption>
+</figure>
+
+<p>The controller does this until the energy is close to the target, with a weak spring and a damper so that the hand doesn&rsquo;t wander off:</p>
+\[ a_y = -2\,p\,\dot\theta\cos\theta - y - 4.5\,\dot y \]
+\[ p = \mathrm{sat}\big(5\,(E^{*}-E)\big) \]
+<p>Here \(\mathrm{sat}\) clips to \(\pm1\) and the pumping part is limited to 2&nbsp;m/s&sup2;. The target \(E^{*}\) is 1.95, a hair under the top, and it gets nudged by up to 0.15 depending on how high the last swing actually got. That is quite gentle. The hand never moves more than 14&nbsp;cm to either side, and it takes about 17 passes through the bottom to get up there. I kept it slow because joint 1 tops out at around 1.5&nbsp;rad/s on our arm, and my first tries asked for more than that and tripped a fault.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/energy.png" alt="Left: rate against angle, a spiral growing outward from hanging until it runs into the upright point. Right: energy climbing in steps from 0 to 2, then flat" width="1626" height="749" loading="lazy" style="background: #fff">
+  <figcaption>The run in the video. On the left is the pole&rsquo;s rate against its angle, spiralling out from hanging. On the right is the energy, which goes up a step with every pass through the bottom.</figcaption>
+</figure>
+
+<p>To move the hand, the controller turns \(a_y\) and the forward/back acceleration \(a_x\) into a path for all seven joints. The torque for that path comes from the wam-mjx model, with the pole included.</p>
+
+<h2>The catch and the balance</h2>
+<p>Near the top the balance controller takes over. Forward/back and sideways are treated as two separate problems, each with the lean of the pole \(\phi\), its rate, and the position, velocity and acceleration of the hand:</p>
+\[ \mathbf s = (\,\phi,\ \dot\phi,\ x,\ \dot x,\ a_x\,), \qquad \dot a_x = -\mathbf K\,\mathbf s \]
+<p>\(\mathbf K\) is a standard LQR gain. The output is the hand&rsquo;s jerk because the arm can&rsquo;t change its acceleration instantly, and asking it to only makes it shake. The arm also answers about 10&nbsp;ms late.</p>
+<p>Deciding when to catch is simple enough. At every step the controller asks: if I switched to balancing right now, where would the hand end up? It runs its own prediction forward, and if the hand stays inside its box with 14&nbsp;cm to spare and the pole never leans more than about 17&deg;, it switches. Otherwise it keeps pumping and tries again on the next pass.</p>
+<p>All of this needs the angle and the rate of the pole, and those come from a Kalman filter that carries a model of the pendulum along and corrects it with whatever sensor is available. Which brings me to the sensor.</p>
+
+<h2>Force sensor only</h2>
+<p>My plan was to use no camera at all. The pole hangs off a force sensor, so the direction it pulls in should tell you where it is. In the simulator this worked really well. I gave it 48 random arms, each a little different from the model, and it swung the pole up and balanced it on all 48.</p>
+<p>On the arm it didn&rsquo;t. When I started with the pole held upright and let go, the hand just accelerated away. The one full swing-up I tried went cleanly to about 100&deg;, and then the hand lunged 27&nbsp;cm and joint 1 hit its speed limit.</p>
+<p>The problem is how little force there is to work with. Near upright, one degree of lean is 0.11&nbsp;N, on a sensor built for 80. The reading also moves by more than that for other reasons. It drifts slowly, along with the sensor&rsquo;s temperature, and it changes with where the hand is, even with no pole on it. Just above horizontal is the worst spot, because there the pole hardly pulls on the bearing at all, and a few tenths of a newton look like tens of degrees. That is what set off the lunge. The simulated sensor had noise, but nothing like this.</p>
+<p>The plot below is from later, when the camera was doing the balancing for 160 seconds. The pole was practically still. If I had believed the force sensor, it would have leaned by another 4&deg; in that time.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/force-lean.png" alt="Lean against time, forward/back and sideways. The camera's lines are flat near zero. The force sensor's lines drift by about 4 degrees over 160 seconds" width="1582" height="726" loading="lazy" style="background: #fff">
+  <figcaption>The lean according to the camera, which was in control, and according to the force sensor over the same 160&nbsp;seconds. The force sensor also starts off wrong, because I zeroed it with the pole not quite upright.</figcaption>
+</figure>
+
+<h2>The camera</h2>
+<p>So I added a camera, as a crutch. It is a FLIR Blackfly S in front of the arm that takes about 115 pictures a second, and it looks for a printed ArUco marker on the weight. I calibrated the lens with the board from the <a href="../ball-balancing-robot-on-hardware/index.html">ball-balancing robot</a>. The arm already knows where its hand is, so the marker is all that is missing to work out the pole&rsquo;s direction.</p>
+<p>Each picture is about 9&nbsp;ms old by the time the controller gets to use it. The filter handles that by staying that far behind on purpose, correcting itself with the picture at the time it was taken, and then predicting forward to now.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/control-camera.jpg" alt="Left: a grey picture of a hand holding a calibration board with the base of the WAM behind it. Right: an outline of the camera's picture with the marker's path in it, a big circle around the hand that almost touches the right edge" width="1939" height="880" loading="lazy">
+  <figcaption>Left: a calibration picture from the control camera, cropped. I turned the camera on its side afterwards. Right: where it saw the marker during the swing-up in the video. The dashed bits are where it lost the marker, and there the line comes from the filter.</figcaption>
+</figure>
+
+<p>The marker moves at about 5&nbsp;m/s at its fastest, so I shortened the exposure to 0.5&nbsp;ms. The speed turned out to be fine, but the edge of the picture wasn&rsquo;t. On one side the marker went out of view, and my first tracker then took about a second to find it again. The new one waits along the edge where the marker went out.</p>
+<p>With the camera, balancing worked the same afternoon. The best run was those 160 seconds, and it only ended because I pressed Enter.</p>
+
+<h2>The first swing-up</h2>
+<p>The first swing-up with the camera got to a bit over 90&deg; sideways. On the way up the pole had also started to swing forward and back. It was tiny at first, but it doubled about every second: 2&deg;, 5&deg;, 10&deg;, 21&deg;. The next one went into the cover of the WAM, and I hit the e-stop.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/forward-back.png" alt="Forward/back angle against time. The first try oscillates with an amplitude that doubles each time and shoots past 35 degrees at 14 seconds. The clean run stays within 2 degrees" width="1396" height="699" loading="lazy" style="background: #fff">
+  <figcaption>The forward/back angle on the way up, in the first try and in the run from the video.</figcaption>
+</figure>
+
+<figure>
+  <img src="../../images/wam-swing-up/from-above.png" alt="The path of the weight seen from above for two runs. In the first try the straight sideways line opens into wide loops and ends beside the base of the WAM. In the clean run it stays a narrow band" width="1510" height="651" loading="lazy" style="background: #fff">
+  <figcaption>The path of the weight, seen from above. It should be a straight line.</figcaption>
+</figure>
+
+<p>I had been treating forward/back as a side job. The pole hangs, a hanging pole is stable, and a bit of damping should be plenty. That is true for small swings, but it stops being true for big ones. In a 90&deg; swing the pole pulls on the bearing with three times the weight at the bottom and with nothing at the two ends. That pull is what holds the pole in its plane, and it comes and goes twice per swing.</p>
+<p>If the hand doesn&rsquo;t move, this all cancels out. A pole swinging in a slightly turned plane is still just a pole swinging in a plane, so a small forward/back swing neither grows nor shrinks. The pumping breaks that balance. The hand is now pushing on a pole that is a little out of line, always at the same points in the swing, and the forward/back part grows. It is a bit like a kid on a playground swing, who only has to stand up and squat down at the right moments.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/growth.png" alt="Left: a pole swinging from horizontal to horizontal, with a pull of three times the weight at the bottom and none at the ends. Right: growth per second against swing height. The first settings cross above 1 at about 55 degrees and reach 1.7 near 90. The final settings stay below 0.75" width="1467" height="698" loading="lazy" style="background: #fff">
+  <figcaption>Left: the pull along the pole in a 90&deg; swing. Right: how much a small forward/back swing grows in one second while the hand pumps at a steady height, computed from the equations. Above the dashed line it grows.</figcaption>
+</figure>
+
+<p>With my first settings the damping wins up to about 55&deg; and loses above that. There were three things wrong with them:</p>
+<ul>
+  <li>The damping was too weak.</li>
+  <li>The hand was pulled back to the centre too hard, which works against the damping.</li>
+  <li>The damping switched itself off whenever the pull on the force sensor was small. That made sense when the force sensor was all I had, but with the camera it only did harm. During parts of the swing-up it was off a third of the time. (The plot above leaves this one out.)</li>
+</ul>
+<p>With \(\dot x_p\) the forward speed of the weight relative to the hand, the law while the pole is below horizontal is now</p>
+\[ a_x = 4\,\dot x_p - 2x - 2\dot x \]
+<p>where the 4 used to be a 2, and it is never off. In words, the hand follows the weight when it drifts forward or back. Above horizontal gravity pushes the other way and the hand has to get under the weight instead, so there it steers the lean directly, and in the last 32&deg; the balance controller takes over that axis.</p>
+
+<h2>The second hit</h2>
+<p>I also added a stop. If the forward/back angle gets past 8&deg;, the arm gives up and brakes the pole with the same pumping law run backwards. Then I tested the new settings with the target lowered so that the pole would only go to about 90&deg;. It stayed there for over 50 seconds with less than 2&deg; forward and back.</p>
+<p>Then I went for the full swing-up and the pole hit the cover again, in pretty much the same way. That one was avoidable. The start command had loaded the settings file for balancing, which still had the old numbers and no stop. Now the script picks the right file by itself, prints which one it is using, and won&rsquo;t start a swing-up with a file that has no stop in it.</p>
+
+<h2>The rocking</h2>
+<p>I got a bit more careful after that and did a test at about 130&deg; first. The forward/back angle was fine now, but the hand crept 19&nbsp;cm forward and the run stopped when the camera lost the marker for half a second. The lean from the camera is slightly off, by an amount that changes with where things are in the picture, and the controller was chasing that error. A stronger pull to the centre above horizontal fixed it, and the next test at that height ran for almost a minute with the hand within 4&nbsp;cm.</p>
+<p>After that came the first real catch. The arm swung the pole up, caught it, and then the hand started to rock forward and back a bit more each time until I had to stop it.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/rocking.png" alt="Hand position forward and back after the catch in three runs. At 17:50 it oscillates and grows to 28 centimetres. At 18:01 it starts at 22 centimetres and dies out. At 17:59 it stays within 8 centimetres" width="1413" height="677" loading="lazy" style="background: #fff">
+  <figcaption>The hand after the catch, in the run that rocked (17:50) and in the two clean ones after it (17:59 and 18:01).</figcaption>
+</figure>
+
+<p>This one was my own correction. The software subtracts a small lean error that depends on where the hand is. I had changed that number just before this run, based on slow data where the hand hardly moved, and it was wrong. For every 10&nbsp;cm the hand went forward, the pole seemed to lean forward by another 1.2&deg;, so the hand went further forward to get under it. The rocking itself turned out to be a much better measurement of the error than any of the quiet runs. With a new number from that log, it went down to about 0.4&deg;.</p>
+
+<h2>Two clean runs</h2>
+<p>The next two runs both worked. The first caught the pole 17.6&nbsp;seconds after the pumping started and balanced it for 48 seconds, and the second caught it after 18.5&nbsp;seconds and balanced it for 25. Both ended when I pressed Enter, and then the arm swings the pole back down and brakes it. On the way up the forward/back angle stayed under 2&deg; both times. Once settled, the hand moves around by a centimetre or so.</p>
+<p>Here is the second one again, next to everything the controller knew at the time.</p>
+
+<figure>
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/wam-swing-up/side-by-side.jpg" width="1440" height="1394">
+    <source src="../../images/wam-swing-up/side-by-side.mp4" type="video/mp4">
+  </video>
+  <figcaption>The same run four ways. My phone&rsquo;s video, then the MuJoCo model posed from the logged joint angles and pole estimate (a replay, not a simulation), then the control camera. I only saved where that camera found the marker, not its pictures, so the last panel is a drawing: the small square is the marker it saw and the blue line is where the controller thought the pole was. Below are the controller&rsquo;s estimates over time.</figcaption>
+</figure>
+
+<p>It isn&rsquo;t bulletproof. In this second run the hand went 22&nbsp;cm forward right after the catch, out of the 27 it has.</p>
+
+<h2>The simulator and the arm</h2>
+<p>With all of that logged, I could check what the simulator had got right.</p>
+
+<figure>
+  <img src="../../images/wam-swing-up/sim-vs-arm.png" alt="Left: swing height against time. Simulator and arm agree up to about 70 degrees, then the simulator climbs faster and gets there about 3 seconds earlier. Right: forward/back angle with the first settings, growing on the arm and staying near zero in the simulator" width="1693" height="748" loading="lazy" style="background: #fff">
+  <figcaption>Left: how high the pole swings, for six simulated arms and three runs on the real one with nearly the same settings. Right: the forward/back angle with the settings of the first try.</figcaption>
+</figure>
+
+<p>Up to about 70&deg; the two are on top of each other. After that the real pole gains height more slowly and arrives about 3&nbsp;seconds later. I measured that the pole loses 4 to 6% of its speed per second at big swings, and I think that is at least part of it.</p>
+<p>The plot on the right is the one that matters, though. In these four simulated runs, with the settings that hit the cover, the pole gets caught every time and the forward/back angle never goes past 2&deg;. Before I tried them on the arm, 15 of 16 had worked. So the simulator told me I was good to go, and it was wrong. The simulated pole goes through the bad range between 70&deg; and 90&deg; faster, which gives the growth less time, but I doubt that is the whole story.</p>
+<p>In the end I wrote a second, much simpler simulator with just the pole, the delays, the measured losses and the real controller code, which runs 150 swing-ups in a few seconds. With the first settings it gets 6 of 150, and with the final ones 297 of 300. The full model is still what computes the torques and what I check everything against before it goes on the arm, but it was the small one that found the good settings.</p>
+
+<h2>What&rsquo;s next</h2>
+<p>I still want to get rid of the camera. There are now logs with the camera and the force sensor side by side, so for the first time I can see exactly how wrong the force sensor is and when. I&rsquo;m working on that now.</p>
+<p>The model, the fitting code and the simulated force-only swing-up are all in <a href="https://github.com/JustinValentine/wam-mjx">wam-mjx</a>. The program that ran on the arm with the camera isn&rsquo;t in there yet.</p>
+        </div>
+        <p class="post-contact">Questions or comments? Email me at <a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a>.</p>
+        <nav class="post-nav" aria-label="Older and newer posts"><a href="../ball-balancing-robot-bounces/index.html">&larr; The ball-balancing robot bounces</a><span></span></nav>
+        <section class="comments" id="comments">
+          <h2>Comments</h2>
+          <script src="https://giscus.app/client.js" data-repo="JustinValentine/JustinValentine.github.io" data-repo-id="R_kgDOVkY93w"
+            data-category="Announcements" data-category-id="DIC_kwDOVkY9384DKtdl" data-mapping="pathname" data-strict="1"
+            data-reactions-enabled="1" data-emit-metadata="0" data-input-position="top" data-theme="light" data-lang="en"
+            data-loading="lazy" crossorigin="anonymous" async></script>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p><a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a> &middot; <a href="https://github.com/JustinValentine">GitHub</a> &middot; <a href="https://scholar.google.com/citations?user=Dwp3tBEAAAAJ&amp;hl=en">Google Scholar</a> &middot; <a href="../../index.xml">RSS</a></p>
+    </footer>
+    <script>
+      // With reduced motion on, hold autoplaying clips on their first frame.
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.querySelectorAll("video[autoplay]").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
+      }
+    </script>
+    <script>
+      // YouTube won't play embeds on a page opened from disk (file://), so there each
+      // embed becomes its thumbnail, linking to the video on YouTube.
+      if (location.protocol === "file:") {
+        document.querySelectorAll('iframe[src*="youtube"]').forEach(function (f) {
+          var id = f.src.split("/embed/")[1].split("?")[0];
+          var a = document.createElement("a");
+          a.href = "https://www.youtube.com/watch?v=" + id; a.target = "_blank"; a.rel = "noopener";
+          a.className = "yt-link";
+          a.innerHTML = '<img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt=""><span>Watch on YouTube</span>';
+          f.replaceWith(a);
+        });
+      }
+    </script>
+  </body>
+</html>

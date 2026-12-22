@@ -6,6 +6,13 @@
     <description>Robots and the tools around them, by Justin Valentine.</description>
     <language>en</language>
     <item>
+      <title>Swinging up and balancing a pole with the WAM</title>
+      <link>https://justinvalentine.ca/posts/wam-swing-up/</link>
+      <guid>https://justinvalentine.ca/posts/wam-swing-up/</guid>
+      <pubDate>Mon, 21 Dec 2026 12:00:00 +0000</pubDate>
+      <description>The WAM swings a pole up from hanging, catches it and balances it. This is about wam-mjx, the model of the arm behind it, the controller, and the two times the pole hit the robot before it worked.</description>
+    </item>
+    <item>
       <title>The ball-balancing robot bounces</title>
       <link>https://justinvalentine.ca/posts/ball-balancing-robot-bounces/</link>
       <guid>https://justinvalentine.ca/posts/ball-balancing-robot-bounces/</guid>
