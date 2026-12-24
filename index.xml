@@ -115,7 +115,7 @@
       <link>https://justinvalentine.ca/posts/sketch-generation-flow-matching/</link>
       <guid>https://justinvalentine.ca/posts/sketch-generation-flow-matching/</guid>
       <pubDate>Sun, 17 Nov 2024 12:00:00 +0000</pubDate>
-      <description>A course project that generated sketches point by point with flow matching and classifier-free guidance, then had a Barrett WAM draw them on a whiteboard that presses back.</description>
+      <description>A model that draws with a pen, stroke by stroke. How flow matching turns random points into a T. rex, where we got our better drawings from, what the network picks up about faces, and a Barrett WAM that draws the results on a whiteboard that presses back.</description>
     </item>
     <item>
       <title>Writing DECtalk songs with an RNN</title>

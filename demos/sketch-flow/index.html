@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing with flow matching</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#222,#e8e6e3);--muted:light-dark(#666,#a3a09b);--rule:light-dark(#ddd,#3a3937)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{max-width:44rem;margin:0 auto;padding:2.4rem 20px 4rem;background:var(--bg);color:var(--ink);font:18px/1.6 Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif;overflow-x:clip}
+h1{font-size:1.9rem;line-height:1.25;margin:0 0 1rem}
+h2{font-size:1.35rem;line-height:1.25;margin:3rem 0 .6rem}
+p{margin:0 0 1.1rem}
+figure{margin:1.6rem 0 1.4rem}
+canvas{display:block;width:100%;touch-action:pan-y}
+#one,#many{aspect-ratio:10/9}
+figcaption{margin-top:.7rem;color:var(--muted);font-size:.88rem;line-height:1.5}
+.controls{display:flex;align-items:center;gap:14px;font-size:.95rem;color:var(--muted);height:44px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.play{width:44px;height:44px;margin-left:-14px;display:grid;place-items:center}.play svg{width:16px;height:16px;fill:var(--ink)}
+input[type=range]{appearance:none;-webkit-appearance:none;flex:1;height:44px;margin:0;background:linear-gradient(var(--ink),var(--ink)) center/100% 1.5px no-repeat;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--ink);border:0}
+:focus-visible{outline:2px solid #1a4f9c;outline-offset:2px}
+.choose{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 10px;margin-top:.4rem}
+.choose button{opacity:.38;font-size:.85rem;line-height:1.3;padding-bottom:4px}.choose button canvas{aspect-ratio:1}
+.choose button:hover{opacity:.7}.choose button[aria-pressed=true]{opacity:1}
+.names{display:flex;gap:1.3rem;font-size:.95rem}.names button{height:44px;color:var(--muted)}.names button[aria-pressed=true]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:520px){.choose{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* ?show=one or ?show=many: a single figure, for the post it is embedded in */
+[data-show] body{max-width:none;padding:0}[data-show] figure{margin:0}
+[data-show] :is(h1,h2,body>p,figcaption),[data-show=one] figure:last-of-type,[data-show=many] figure:first-of-type{display:none}
+[data-show] canvas#one,[data-show] canvas#many{aspect-ratio:5/4}
+</style>
+<script>{const s=new URLSearchParams(location.search).get('show');if(s)document.documentElement.dataset.show=s}</script>
+</head>
+<body>
+<h1>Drawing with flow matching</h1>
+<p>The model holds <span id="count">a few hundred</span> pen points. They start at random positions, and a network moves all of them at once, a little at a time, until they lie along a drawing. Joined up in order, they are the strokes of the pen.</p>
+
+<figure>
+<canvas id="one" role="img" aria-label="Pen points travelling from random positions to a drawing"></canvas>
+<div class="controls"><button class="play" aria-label="Play or pause"></button><span>noise</span><input id="t1" type="range" min="0" max="1000" value="420" aria-label="Time, first figure"><span>drawing</span></div>
+<div class="choose" id="choose" role="group" aria-label="Which drawing"></div>
+<figcaption>Each dot is a pen point: the redder it is, the later it is drawn. The line is the drawing the network expects at this moment, and each thread runs from a point to its place on that line. The network guesses the whole drawing from the start and corrects the guess as the points get closer.</figcaption>
+</figure>
+
+<h2>The flow</h2>
+<p>Drawing the same thing many times shows the flow that all points travel in: it takes a round cloud of random positions and carries it into the places where the ink goes.</p>
+
+<figure>
+<div class="names" id="names" role="group" aria-label="Which class"></div>
+<canvas id="many" role="img" aria-label="Thousands of pen points streaming from noise into a shape"></canvas>
+<div class="controls"><button class="play" aria-label="Play or pause"></button><span>noise</span><input id="t2" type="range" min="0" max="1000" value="620" aria-label="Time, second figure"><span>drawing</span></div>
+<figcaption><span id="total">All</span> pen points of <span id="many-n">many</span> drawings of the same thing, made by the model. Each streak is the path of one point over the last moment. The points of one drawing are red.</figcaption>
+</figure>
+<p id="wait" style="color:var(--muted)">Loading the recorded paths.</p>
+
+<script>
+{
+const $=i=>document.getElementById(i), reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+const dark=()=>+getComputedStyle(document.body).backgroundColor.match(/\d+/g)[0]<90;
+const RAMP={day:[[24,24,28],[92,28,30],[176,44,32],[232,92,52]],night:[[236,233,228],[240,190,160],[240,134,96],[232,84,50]]};
+let ramp=RAMP.day,paper=[255,255,255],ink=[34,34,34];
+const mix=(a,b,u)=>a.map((v,i)=>Math.round(v+(b[i]-v)*u)), css=c=>`rgb(${c})`;
+const hue=u=>{const v=u*(ramp.length-1),i=Math.min(ramp.length-2,Math.floor(v));return mix(ramp[i],ramp[i+1],v-i)};
+const unpack=(s,k)=>{const b=atob(s),n=b.length/2,o=new Float32Array(n);for(let i=0;i<n;i++){let v=b.charCodeAt(2*i)|b.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;o[i]=v/k}return o};
+function pen(c){const w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.lineCap=g.lineJoin='round';return[g,w,h]}
+
+/* a stroke through the points: smooth where the pen turned gently, sharp where it turned sharply */
+function stroke(g,P,ids,colour){const n=ids.length;if(n<2)return;const X=ids.map(i=>P[2*i]),Y=ids.map(i=>P[2*i+1]),L=[],T=[];
+ for(let i=0;i<n-1;i++)L.push(Math.hypot(X[i+1]-X[i],Y[i+1]-Y[i])+1e-6);
+ for(let i=0;i<n;i++){const a=Math.max(0,i-1),b=Math.min(n-2,i),ax=(X[a+1]-X[a])/L[a],ay=(Y[a+1]-Y[a])/L[a],bx=(X[b+1]-X[b])/L[b],by=(Y[b+1]-Y[b])/L[b],s=L[a]+L[b],k=Math.max(0,Math.min(1,(ax*bx+ay*by+.2)/.9));T.push([(ax*L[b]+bx*L[a])/s*k,(ay*L[b]+by*L[a])/s*k])}
+ for(let i=0;i<n-1;i++){g.strokeStyle=colour(ids[i]);g.beginPath();g.moveTo(X[i],Y[i]);const l=L[i]/3;g.bezierCurveTo(X[i]+T[i][0]*l,Y[i]+T[i][1]*l,X[i+1]-T[i+1][0]*l,Y[i+1]-T[i+1][1]*l,X[i+1],Y[i+1]);g.stroke()}}
+const strokes=(E,o,n)=>{const out=[];let cur=[];for(let i=0;i<n;i++){if(!i||E[o+3*i+2]<0){out.push(cur);cur=[]}cur.push(i)}out.push(cur);return out.filter(s=>s.length>1)};
+
+/* figure 1 */
+let D=[],cls=0;
+function frame(d,t){const u=t*(d.frames-1),i=Math.min(d.frames-2,Math.floor(u)),f=u-i,m=3*d.points,q=(A)=>{const o=new Float32Array(m);for(let k=0;k<m;k++)o[k]=A[i*m+k]+(A[(i+1)*m+k]-A[i*m+k])*f;return o};return[q(d.now),q(d.expected)]}
+const flat=(A,n,s,cx,cy)=>{const o=new Float32Array(2*n);for(let i=0;i<n;i++){o[2*i]=cx+A[3*i]*s;o[2*i+1]=cy+A[3*i+1]*s}return o};
+function finished(c,d){const[g,w]=pen(c),n=d.points,m=3*n,o=(d.frames-1)*m,s=w*.42/d.reach,P=new Float32Array(2*n);for(let i=0;i<n;i++){P[2*i]=w/2+d.now[o+3*i]*s;P[2*i+1]=w/2+d.now[o+3*i+1]*s}g.lineWidth=n>100?1.1:1.8;for(const q of strokes(d.now,o,n))stroke(g,P,q,()=>css(ink))}
+function one(t){const d=D[cls];if(!d)return;const[g,w,h]=pen($('one')),n=d.points,[X,E]=frame(d,t),s=h*.47/(d.fit+(Math.max(d.far,d.fit)-d.fit)*(1-t)),P=flat(X,n,s,w/2,h/2),Q=flat(E,n,s,w/2,h/2);
+ const near=smooth((t-.5)/.5),col=i=>hue(i/(n-1));
+ g.lineWidth=n>100?Math.max(1.5,h/300):Math.max(2.2,h/190);const sharp=.16+.84*near;
+ for(const q of strokes(E,0,n))stroke(g,Q,q,i=>css(mix(paper,col(i),sharp)));
+ g.lineWidth=1;for(let i=0;i<n;i++){g.strokeStyle=css(mix(paper,col(i),n>100?.28:.42));g.beginPath();g.moveTo(P[2*i],P[2*i+1]);g.lineTo(Q[2*i],Q[2*i+1]);g.stroke()}
+ const r=Math.max(n>100?1.8:3,h/(n>100?250:150))*(1-.55*smooth((t-.9)/.1));for(let i=0;i<n;i++){g.fillStyle=css(col(i));g.beginPath();g.arc(P[2*i],P[2*i+1],r,0,7);g.fill()}}
+
+/* figure 2: each streak is the way one pen point came during the last moment */
+let F={},crowd='';const V=1.9;
+function many(t){const d=F[crowd];if(!d?.p)return;const[g,w,h]=pen($('many')),m=d.points,k=m/d.sketches,one=d.red*k,s=h/2/V*(1+(d.grow-1)*smooth(t)),cx=w/2-d.mid[0]*s*t,cy=h/2-d.mid[1]*s*t;
+ const spot=t=>{const u=Math.max(0,t)*(d.frames-1),i=Math.min(d.frames-2,Math.floor(u)),f=u-i,o=new Float32Array(2*m),A=2*i*m,B=A+2*m;for(let j=0;j<2*m;j++)o[j]=(d.p[A+j]+(d.p[B+j]-d.p[A+j])*f)*s+(j&1?cy:cx);return o};
+ const P=spot(t),B=spot(t-.075*(1-smooth((t-.75)/.15))),end=smooth((t-.9)/.1),red=css(ramp[2]);
+ const trails=(a,b)=>{g.beginPath();for(let i=a;i<b;i++){g.moveTo(B[2*i],B[2*i+1]);g.lineTo(P[2*i],P[2*i+1])}g.stroke()};
+ const lines=(a,b)=>{g.beginPath();for(let i=a;i<b;i++)if(d.down[i]==='1'){g.moveTo(P[2*i-2],P[2*i-1]);g.lineTo(P[2*i],P[2*i+1])}g.stroke()};
+ const dots=(a,b,r)=>{for(let i=a;i<b;i++)g.fillRect(P[2*i]-r/2,P[2*i+1]-r/2,r,r)};
+ g.strokeStyle=g.fillStyle=css(ink);
+ if(end<1){g.lineWidth=h/850;g.globalAlpha=.21*(1-end);trails(0,m);g.globalAlpha=.34*(1-end);dots(0,m,h/430)}
+ if(end>0){g.lineWidth=h/560;for(let q=0;q<d.sketches;q++){g.globalAlpha=.16*end;lines(q*k,q*k+k)}}
+ g.strokeStyle=g.fillStyle=red;g.globalAlpha=1;
+ if(end<1){g.globalAlpha=1-end;g.lineWidth=h/420;trails(one,one+k);for(let i=one;i<one+k;i++){g.beginPath();g.arc(P[2*i],P[2*i+1],h/210,0,7);g.fill()}}
+ if(end>0){g.globalAlpha=end;g.lineWidth=h/(k>100?330:190);lines(one,one+k)}g.globalAlpha=1}
+
+/* time: each figure has its own clock, and plays only while it is on screen */
+const warp=u=>1-Math.pow(1-u,1.7);
+const ICON={play:'<svg viewBox="0 0 16 16"><path d="M3 1l12 7-12 7z"/></svg>',pause:'<svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg>'};
+const clocks=[[one,$('t1'),7000],[many,$('t2'),6500]].map(([draw,bar,ms],i)=>{const k={draw,bar,ms,t:bar.value/1000,on:!reduced,seen:document.documentElement.dataset.show?true:!i,rest:0,b:document.querySelectorAll('.play')[i]};
+ k.icon=()=>k.b.innerHTML=k.on?ICON.pause:ICON.play;k.icon();k.b.addEventListener('click',()=>{k.on=!k.on;if(k.on&&k.t>=1)k.t=0;k.rest=0;k.icon()});bar.addEventListener('input',()=>{k.on=false;k.icon();k.t=bar.value/1000;draw(warp(k.t))});
+ new IntersectionObserver(e=>k.seen=e[0].isIntersecting).observe(bar.closest('figure').querySelector('canvas'));return k});
+let last=0;function tick(now){const dt=Math.min(50,now-last);last=now;for(const k of clocks)if(k.on&&k.seen){if(k.rest>0){k.rest-=dt;if(k.rest<=0&&k.t>=1)k.t=0;continue}k.t+=dt/k.ms;if(k.t>=1){k.t=1;k.rest=2600}k.bar.value=k.t*1000;k.draw(warp(k.t))}requestAnimationFrame(tick)}
+
+const short=n=>n.replace('detailed ','');
+function press(box,i){box.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))}
+function restyle(){const n=dark();ramp=n?RAMP.night:RAMP.day;paper=n?[22,22,22]:[255,255,255];ink=n?[232,230,227]:[34,34,34];$('choose').querySelectorAll('canvas').forEach((c,i)=>finished(c,D[i]));for(const k of clocks)k.draw(warp(k.t))}
+async function get(f){const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);return r.json()}
+async function open(name,i){crowd=name;press($('names'),i);if(!F[name]){F[name]={};const d=(await get('flow-'+name.replaceAll(' ','-')+'.json'))[0];d.p=unpack(d.xy,6000);
+  const e=2*(d.frames-1)*d.points;let a=9,b=-9,c=9,h=-9;for(let j=0;j<d.points;j++){const x=d.p[e+2*j],y=d.p[e+2*j+1];a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);h=Math.max(h,y)}d.mid=[(a+b)/2,(c+h)/2];d.grow=1.9*.9/Math.max((b-a)*.9,h-c)*2;F[name]=d}
+ const n=F[name];if(n.p){$('total').textContent='The '+n.points.toLocaleString('en');$('many-n').textContent=n.sketches}many(warp(clocks[1].t))}
+(async()=>{const show=document.documentElement.dataset.show;D=show==='many'?[]:await get('drawings.json');for(const d of D){d.now=unpack(d.now,4000);d.expected=unpack(d.expected,4000);const m=3*d.points,o=(d.frames-1)*m,lo=[9,9],hi=[-9,-9];for(let i=0;i<d.points;i++)for(const k of[0,1]){const v=d.now[o+3*i+k];lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v)}
+  for(const A of[d.now,d.expected])for(let i=0;i<A.length;i+=3)for(const k of[0,1])A[i+k]-=(lo[k]+hi[k])/2;d.reach=Math.max(hi[0]-lo[0],hi[1]-lo[1])/2;d.fit=Math.max((hi[0]-lo[0])*.9,hi[1]-lo[1])/2;d.far=0;for(let i=0;i<m;i+=3)d.far=Math.max(d.far,Math.abs(d.now[i])*.92,Math.abs(d.now[i+1]))}
+ D.forEach((d,i)=>{const b=document.createElement('button');b.append(document.createElement('canvas'),short(d.name));b.addEventListener('click',()=>{cls=i;press($('choose'),i);const k=clocks[0];if(k.on){k.t=0;k.rest=0}k.draw(warp(k.t))});$('choose').append(b)});if(D.length){press($('choose'),0);$('count').textContent=D[0].points}
+ const names=await get('flows.json');names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=short(n);b.addEventListener('click',()=>open(n,i));$('names').append(b)});
+ restyle();if(show!=='one')await open(names[0],0);$('wait').remove();
+ new ResizeObserver(restyle).observe(document.body);
+ let frame=null;try{frame=show&&window.frameElement}catch{}if(frame)new ResizeObserver(()=>frame.style.height=document.body.offsetHeight+'px').observe(document.body);new MutationObserver(restyle).observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',restyle);
+ requestAnimationFrame(n=>{last=n;tick(n)})})().catch(e=>{$('wait').textContent='The recorded paths could not be loaded: '+e.message});
+}
+</script>
+</body>
+</html>

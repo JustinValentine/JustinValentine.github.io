@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Drawing sketches with guided flow matching | Justin Valentine</title>
-    <meta name="description" content="A course project that generated sketches point by point with flow matching and classifier-free guidance, then had a Barrett WAM draw them on a whiteboard that presses back.">
+    <meta name="description" content="A model that draws with a pen, stroke by stroke. How flow matching turns random points into a T. rex, where we got our better drawings from, what the network picks up about faces, and a Barrett WAM that draws the results on a whiteboard that presses back.">
     <link rel="canonical" href="https://justinvalentine.ca/posts/sketch-generation-flow-matching/">
     <meta property="og:site_name" content="Justin Valentine">
     <meta property="og:type" content="article">
     <meta property="og:title" content="Drawing sketches with guided flow matching">
-    <meta property="og:description" content="A course project that generated sketches point by point with flow matching and classifier-free guidance, then had a Barrett WAM draw them on a whiteboard that presses back.">
+    <meta property="og:description" content="A model that draws with a pen, stroke by stroke. How flow matching turns random points into a T. rex, where we got our better drawings from, what the network picks up about faces, and a Barrett WAM that draws the results on a whiteboard that presses back.">
     <meta property="og:url" content="https://justinvalentine.ca/posts/sketch-generation-flow-matching/">
-    <meta property="og:image" content="https://justinvalentine.ca/images/sketch/wam-drawing.jpg">
+    <meta property="og:image" content="https://justinvalentine.ca/images/sketch/cover.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="../../favicon.ico" sizes="any">
     <link rel="icon" href="../../favicon-32.png" sizes="32x32" type="image/png">
@@ -43,52 +43,224 @@
         </header>
         <div class="post-content">
 <figure>
-  <video controls muted loop playsinline preload="none" poster="../../images/sketch/wam-drawing.jpg" width="960" height="540">
-    <source src="../../images/sketch/wam-drawing.mp4" type="video/mp4">
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/sketch/forming.jpg" width="1580" height="780" style="background: #fff">
+    <source src="../../images/sketch/forming.mp4" type="video/mp4">
   </video>
-  <figcaption>November 17, 2024. The WAM drawing a generated sketch on the whiteboard.</figcaption>
+  <figcaption>Eight drawings by the model, forming out of random points. The pen starts with the black lines and ends with the red ones. I picked these eight from a bigger batch.</figcaption>
 </figure>
 
-<p>For CMPUT 652, a course on procedural content generation with machine learning, Riley Zilka, Hasti Karamdel and I built a model that draws sketches one point at a time. We trained it on sketches from <a href="https://quickdraw.withgoogle.com/">Quick, Draw!</a>, the TU-Berlin sketch dataset and the Sketchy database, then had a Barrett WAM draw what it generated. The code is on <a href="https://github.com/JustinValentine/Sketch_Generation">GitHub</a>.</p>
-<p>It&rsquo;s built on <a href="https://github.com/real-stanford/diffusion_policy">Diffusion Policy</a>, which generates robot actions with a diffusion model. A sketch has the same shape as a robot trajectory: a sequence of points, each with an \(x\), a \(y\) and whether the pen is down. We swapped the diffusion model for flow matching and conditioned it on the class of sketch to draw, like apple, bee or star.</p>
+<p>Riley Zilka, Hasti Karamdel and I built this for CMPUT 652, a course on procedural content generation with machine learning. We wanted a model that draws with a pen. What comes out is a list of strokes, in the order you would draw them, so you can hand it to a robot arm and have it draw the thing on a whiteboard, which we did.</p>
+<p>After the course I kept going with it, with a lot of help from Claude. The model got better drawings to learn from and a few changes to how it is trained, and I had a look at what it actually picks up. The code is on <a href="https://github.com/JustinValentine/Sketch_Generation/tree/main">GitHub</a>.</p>
+
+<h2>Sketches as trajectories</h2>
+<p>We started from <a href="https://arxiv.org/abs/2303.04137">Diffusion Policy</a>, which generates robot actions with a diffusion model. A sketch has pretty much the same shape as a robot trajectory. It is a sequence of points, each with an \(x\), a \(y\) and whether the pen is down. So we kept most of their code, swapped the diffusion model for flow matching, and told it what to draw with a class like apple, bee or star. The first version learned from Quick, Draw!, the TU-Berlin sketches and the Sketchy database.</p>
 
 <h2>Flow matching</h2>
-<p>A training sketch \(x_1\) is a chunk of 64 points. Pair it with Gaussian noise \(x_0\) of the same shape, pick a time \(t\) between 0 and 1, and slide along the straight line between them:</p>
+<p>Take a sketch \(x_1\) from the training set and a cloud of random points \(x_0\) with just as many points in it. The first random point belongs to the first point of the sketch, the second to the second, and so on. Join each pair with a straight line, pick a time \(t\) between 0 and 1, and move every point that far along its line:</p>
 \[ x_t = (1 - t)\,x_0 + t\,x_1 . \]
-<p>The network \(v_\theta(x_t, t, c)\), given the class \(c\), learns the velocity along that line:</p>
+
+<figure>
+  <img src="../../images/sketch/training-pair.png" alt="Three panels. At t = 0 the coloured points are scattered at random, at t = 0.5 they are halfway along thin straight lines, and at t = 1 they lie on a sketch of a whale" width="1540" height="525" loading="lazy" style="background: #fff">
+  <figcaption>One training example. Each point slides along its own straight line from the noise to the whale.</figcaption>
+</figure>
+
+<p>The network \(v_\theta\) gets the half-mixed points, the time and the class \(c\), and has to say in which direction the points are moving. For a straight line that is always \(x_1 - x_0\), so the loss is about as simple as it gets:</p>
 \[ \mathcal{L}(\theta) = \mathbb{E}_{t,\,x_0,\,x_1}\big\| v_\theta(x_t, t, c) - (x_1 - x_0) \big\|^2 . \]
-<p>To draw something new, start from fresh noise and integrate \(\dot x = v_\theta(x, t, c)\) from \(t = 0\) to \(t = 1\), here in 100 Euler steps.</p>
+<p>It can never get this fully right, because the same half-mixed cloud could have come from a bunch of different sketches. The best it can do is answer with the average over all of them. That average turns out to be exactly what you need: start from fresh noise, ask the network which way to go, take a small step, ask again, and after 100 steps or so you have a new sketch. (<a href="https://arxiv.org/abs/2210.02747">Lipman et al.</a> show why this works.)</p>
 
 <figure>
   <img src="../../images/sketch/denoising.gif" alt="Three sketches, a smiley face, a pizza slice and a star, forming out of noise. The stroke colour runs from purple to yellow" width="1200" height="400" loading="lazy">
-  <figcaption>Integrating the flow from noise to a smiley face, a pizza slice and a star.</figcaption>
+  <figcaption>The first version drawing a smiley face, a pizza slice and a star.</figcaption>
+</figure>
+
+<p>The network is a U-Net like the ones used for images, except that it runs along the pen stroke. It halves the number of points twice, does most of its work on the short version, and goes back up. Its convolutions only see points that are close together in time. That is fine for a star, but on a bicycle the pen gets to the second wheel long after the first one, and the two should still match. So for the long drawings I put attention in the middle, where every part of the drawing can look at every other part.</p>
+
+<figure>
+  <img src="../../images/sketch/network.png" alt="Diagram of the U-Net. 256 points with 3 numbers each pass through blocks of 256 by 256, 128 by 512 and 64 by 1024, a block with attention, and back up to 256 velocities. Time and class go into every block" width="1540" height="616" loading="lazy" style="background: #fff">
+  <figcaption>The network for the long drawings, 72 million parameters. The labels are points &times; channels.</figcaption>
 </figure>
 
 <h2>Guidance</h2>
-<p>During training we swapped the class label for a null token a small fraction of the time (1% in the final runs), so the same network also learns an unconditional velocity \(v_\theta(x, t, \varnothing)\). At sampling time we mix the two:</p>
+<p>For some of the training sketches we hide the class, so the same network also learns what a sketch looks like in general. When it draws, we ask it twice, once with the class and once without (\(\varnothing\)), and mix the two answers:</p>
 \[ \tilde v = (1 - w)\,v_\theta(x, t, \varnothing) + w\,v_\theta(x, t, c). \]
-<p>Here \(w\) is the guidance weight. At \(w = 1\) this is the plain conditional model; \(w &gt; 1\) pushes the sample further toward the class and away from the unconditional average.</p>
+<p>At \(w = 0\) it draws whatever it likes, at \(w = 1\) it just does what you asked for, and above that it exaggerates whatever makes a cat a cat. This is called <a href="https://arxiv.org/abs/2207.12598">classifier-free guidance</a>.</p>
+
+<figure>
+  <a href="../../images/sketch/guidance.png"><img src="../../images/sketch/guidance.png" alt="A grid of sketches. Each column starts from the same noise and each row has a higher guidance weight, from 0 to 6. The first row shows random objects, the others a cat, an owl, a house, a sailboat, an elephant, a flower, a snail and an umbrella that get cleaner towards the bottom" width="1662" height="928" loading="lazy"></a>
+  <figcaption>The same eight clouds of noise at five guidance weights. From \(w = 1\) down they are a cat, an owl, a house, a sailboat, an elephant, a flower, a snail and an umbrella.</figcaption>
+</figure>
+
+<p>In the course project we tried \(w\) from 0 to 5 in steps of one, and 1 and 2 came out best, with not much between them. These are some of the apples and bees we got:</p>
 
 <div class="pair natural">
   <figure>
     <img src="../../images/sketch/apples.gif" alt="A five by five grid of generated apple sketches being drawn" width="700" height="700" loading="lazy">
-    <figcaption>Generated apples.</figcaption>
+    <figcaption>Apples from the first version.</figcaption>
   </figure>
   <figure>
     <img src="../../images/sketch/bees.gif" alt="A five by five grid of generated bee sketches being drawn" width="700" height="700" loading="lazy">
-    <figcaption>Generated bees.</figcaption>
+    <figcaption>And bees.</figcaption>
   </figure>
 </div>
 
-<h2>A whiteboard that pushes back</h2>
-<p>For the WAM to draw, the pen has to stay in contact with the board without digging in, so I built a whiteboard on a four-bar linkage that presses up against the pen with a constant force. Four linear rods with bearings at its corners keep it level as it moves.</p>
+<h2>How good is it?</h2>
+<p>Looking at nice examples only gets you so far, so we also needed a number. The usual one is a Fr&eacute;chet distance. You run a pile of real sketches and a pile of generated ones through a classifier and compare the statistics of what it sees, and lower is better. We had one in the course project already, but it was broken. The pictures went in with values from 0 to 1 where 0 to 255 was expected, so it was more or less comparing black squares with black squares. The sketches we validated on were also in the training set, which doesn&rsquo;t help.</p>
+<p>So I started over with that part. I trained a classifier on all 340 kinds of sketch in <a href="https://quickdraw.withgoogle.com/data">Quick, Draw!</a> (it gets 81% of them right), kept some sketches of each kind out of training, and trained the first version again from scratch on 25 kinds. The one thing I changed is that the class is hidden for 10% of the sketches, where we had used 1%. Then I tried a few guidance weights.</p>
+
+<figure>
+  <img src="../../images/sketch/guidance-curve.png" alt="Line chart of the distance to people's sketches against guidance weight. It is 1.95 without guidance, drops to 1.26 at a weight of 1.25, and climbs to 1.85 at 2 and 2.36 at 3" width="1352" height="611" loading="lazy" style="background: #fff">
+  <figcaption>The first version at different guidance weights. Lower is better.</figcaption>
+</figure>
+
+<p>It turns out the best weight is 1.25, right between the two we had liked, and it is a lot better than either of them. With less than that, more of the sketches miss. With more, each sketch still looks fine by itself, but they all start to look the same, and chairs show it best. People draw a chair in all sorts of ways, but at \(w = 4\) most of the model&rsquo;s chairs are the same little h.</p>
+
+<figure>
+  <a href="../../images/sketch/chairs.png"><img src="../../images/sketch/chairs.png" alt="Four rows of ten chairs. The ones by people and at a guidance weight of 1.25 come in many forms. At a weight of 4 most of them are the same shape, like the letter h" width="1798" height="636" loading="lazy"></a>
+  <figcaption>Ten chairs by people, and ten by the first version at three guidance weights, all from the same noise.</figcaption>
+</figure>
+
+<p>I also trained two other models on the same sketches. One is <a href="https://arxiv.org/abs/1704.03477">Sketch-RNN</a>, Google&rsquo;s model from 2017 that draws one point after the other. The other does flow matching with a transformer in place of the U-Net. These are the distances to 11,574 sketches by people that none of them had seen:</p>
+
+<table class="specs" style="width: auto; white-space: nowrap">
+  <tr><th>Other sketches by people</th><td style="padding-left: 2.5rem">0.42</td></tr>
+  <tr><th>First version, \(w = 1.25\)</th><td style="padding-left: 2.5rem">1.12</td></tr>
+  <tr><th>Sketch-RNN</th><td style="padding-left: 2.5rem">1.67</td></tr>
+  <tr><th>Transformer</th><td style="padding-left: 2.5rem">1.68</td></tr>
+  <tr><th>First version, \(w = 2\)</th><td style="padding-left: 2.5rem">1.80</td></tr>
+</table>
+
+<figure>
+  <a href="../../images/sketch/compare.png"><img src="../../images/sketch/compare.png" alt="Four rows of ten sketches, an apple, a bee, a butterfly, a chair, glasses, a fish, a hand, a key, a star and a t-shirt, by people, by Sketch-RNN and by the first version at two guidance weights" width="1858" height="636" loading="lazy"></a>
+  <figcaption>The first sketch of each kind. &ldquo;Ours&rdquo; is the first version.</figcaption>
+</figure>
+
+<p>So the method we had in the course was good all along, we just stepped right over the best setting. That one number did more for the score than anything clever I tried. Each of these is a single training run though, so I wouldn&rsquo;t read much into the small differences.</p>
+<p>The time input was a funny one. The part of the network that reads \(t\) is made for numbers from 0 to 1000, and we had been giving it 0 to 1, so it could hardly tell the start from the end. That looked like a proper bug. I fixed it, trained the whole thing again, and the score went from 1.120 to 1.118. I guess it can tell how far along it is by looking at how messy the points are.</p>
+
+<h2>Better drawings</h2>
+<p>By now the sketches themselves were the biggest problem. Everything in Quick, Draw! was drawn in under 20 seconds by someone playing a guessing game, and a lot of it is pretty terrible. The model learns the terrible ones just as faithfully.</p>
+<p>My first idea was to let the classifier choose and keep the sketches it is most sure about. That doesn&rsquo;t work at all. Of the 5% it was most sure about only 11% were any good, and picking at random gives you 12%. A bad cat is still very clearly a cat. In the end Claude looked at 3,280 sketches one by one and rated them, and a small model trained on those ratings picked the best ones of each kind. That left 227,469 sketches of 57 kinds. Bicycles and suns had to go, because there weren&rsquo;t enough good ones.</p>
+
+<figure>
+  <a href="../../images/sketch/chosen.png"><img src="../../images/sketch/chosen.png" alt="Two sets of sketches of the same ten kinds. The random ones above are rough and often unfinished, the chosen ones below are cleaner" width="1404" height="508" loading="lazy"></a>
+  <figcaption>Random sketches from Quick, Draw!, and random ones from the set we kept.</figcaption>
+</figure>
+
+<p>It isn&rsquo;t perfect. In a blind check on the five weakest kinds, also by Claude, 57% of the ones we kept were good, against 41% of the ones we left out. But the drawings that come out are a lot nicer:</p>
+
+<figure>
+  <a href="../../images/sketch/wall.png"><img src="../../images/sketch/wall.png" alt="57 generated sketches, one of each kind, among them an ant, a cactus, a castle, a crab, a guitar, an owl, a snail and a whale" width="1474" height="606" loading="lazy"></a>
+  <figcaption>The first sketch the model made of each of the 57 kinds, nothing picked.</figcaption>
+</figure>
+
+<p>I also wanted drawings with more in them than fits in 20 seconds. Nobody is going to sit down and draw 30,000 tall ships for me, so Claude wrote programs that do. There are eight of them: a tall ship, a T. rex, a potted plant, a robot arm at a workbench, a castle, a mechanical quadruped, a row of canal houses and a bicycle. Each one puts its drawing together from a lot of random choices, like the pose, the proportions and which parts there are, and draws it with a slightly shaky hand. We made 30,000 of each. A typical one has 231 points, where a typical Quick, Draw! sketch has 38.</p>
+
+<figure>
+  <a href="../../images/sketch/programs.png"><img src="../../images/sketch/programs.png" alt="Four rows of the eight detailed drawings. The two rows by the programs are clean, the two by the model are nearly as detailed but with some messy parts, such as tangled leaves and broken sails" width="1789" height="828" loading="lazy"></a>
+  <figcaption>Drawings by the programs, and the first two the model made of each. The leaves and the sails are where it struggles.</figcaption>
+</figure>
+
+<h2>Longer drawings</h2>
+<p>Going from 64 points to 256 took a few more changes. The first version always gave the network 64 points, and when a sketch had fewer than that it filled up the rest with zeros, more or less. On average about half the points were wasted that way. Now the spare points go into the longest lines, so every point is somewhere on the drawing.</p>
+
+<figure>
+  <img src="../../images/sketch/points.png" alt="The same whale sketch twice. On the left 39 of 64 points are on the drawing and the rest of the bar below is empty. On the right all 64 points are spread along the lines" width="1570" height="611" loading="lazy" style="background: #fff">
+  <figcaption>A whale in the first version and now. The bar at the bottom is what the network gets.</figcaption>
+</figure>
+
+<p>Training also spends more time in the middle of the path, around \(t = 0.5\), where the direction is hardest to guess (the <a href="https://arxiv.org/abs/2403.03206">Stable Diffusion 3</a> paper does this too). Initially I did that for every example, and then the model hardly ever saw the very start. Its first guess from pure noise was about 40 times worse than it should be. So now one in five examples gets a time picked evenly from the whole path. The sketches by people also get turned and stretched a little, so the model doesn&rsquo;t learn them by heart, and then there is the attention from before. I didn&rsquo;t test each of these on its own, so I can&rsquo;t tell you which one matters most.</p>
+<p>Training takes 107 minutes for the detailed drawings on an RTX 4080 SUPER, and 67 minutes for the ones by people.</p>
+
+<h2>Watching it draw</h2>
+<p>Since the paths are straight lines, the network&rsquo;s answer is also a guess of the finished drawing. You just go the rest of the way in one step:</p>
+\[ \hat x_1 = x_t + (1 - t)\,v_\theta(x_t, t, c). \]
+<p>In the figure below the dots are where the points are, and the line is that guess. You can drag the slider, or pick another drawing.</p>
+
+<figure>
+  <iframe src="../../demos/sketch-flow/index.html?show=one" title="Interactive figure: pen points travelling from noise to a drawing, with the drawing the network expects" loading="lazy" scrolling="no" style="aspect-ratio: auto; height: 860px; background: #fff"></iframe>
+  <figcaption>The points, and the drawing the network expects at that moment. Each thread runs from a point to its place on the drawing.</figcaption>
+</figure>
+
+<p>It makes up its mind pretty early. At 20% of the way the points are still a cloud, and there is already a T. rex in the guess. Averaged over the eight detailed drawings, half of the drawing is settled 16% of the way in, and 90% of it at 39%. After that it mostly cleans up lines.</p>
+
+<figure>
+  <a href="../../images/sketch/decided.png"><img src="../../images/sketch/decided.png" alt="A T. rex at six moments. The points go from a cloud to a drawing, and the guess below is a recognizable T. rex from the second moment on. A curve underneath shows how much of the drawing is settled" width="1555" height="646" loading="lazy"></a>
+  <figcaption>The points, the guess at the same moment, and how much of the drawing is settled.</figcaption>
+</figure>
+
+<p>You can also have it draw the same thing many times and look at all the points at once. Then you see the flow itself, which takes a round cloud and pours it into the shape of a bicycle.</p>
+
+<figure>
+  <iframe src="../../demos/sketch-flow/index.html?show=many" title="Interactive figure: the pen points of many drawings flowing from noise into one shape" loading="lazy" scrolling="no" style="aspect-ratio: auto; height: 660px; background: #fff"></iframe>
+  <figcaption>All pen points of many drawings of the same thing. The points of one of them are red.</figcaption>
+</figure>
+
+<p>The noise you start from decides what kind of bicycle you get. If you keep the noise and slowly change the class instead, one thing turns into the next.</p>
+
+<figure class="square">
+  <video autoplay muted loop playsinline preload="metadata" poster="../../images/sketch/morph.jpg" width="560" height="560">
+    <source src="../../images/sketch/morph.mp4" type="video/mp4">
+  </video>
+  <figcaption>One cloud of noise as a cat, an owl, a penguin, a whale, a fish, a sailboat, an umbrella, a mushroom and a house.</figcaption>
+</figure>
+
+<h2>What it learned</h2>
+<p>Does it know that eyes go inside a head, or does it just know where eyes usually are? To find out, I give it only the outline of a smiley face and let it draw the rest. The points of the outline are held on their straight lines and the others are free. It was never trained to finish somebody else&rsquo;s drawing, so this could easily go wrong.</p>
+
+<figure>
+  <a href="../../images/sketch/faces.png"><img src="../../images/sketch/faces.png" alt="Eyes and mouths drawn into given face outlines, narrower, as drawn and flatter, once and 96 times on top of each other. The eyes always land in the upper half and the mouth in the lower half" width="1040" height="598" loading="lazy"></a>
+  <figcaption>The outline is given, the eyes and the mouth are drawn by the model, once and 96 times.</figcaption>
+</figure>
+
+<p>I tried it on 172 outlines it hadn&rsquo;t seen. The eyes and the mouth all land inside 98.8% of the time, and for the people who drew those faces it was 98.3%. If I squash the outline the face moves along with it, and it still gets 97.7% on narrow heads and 98.3% on flat ones. If it had ignored the squashing, that would be 10.5% and 6.4%.</p>
+<p>I was also curious if it has any idea of a circle or a straight line. For that you take the numbers inside the network for one stroke and fit the simplest classifier you can on top of them, and then try it on kinds of sketches it wasn&rsquo;t fitted on. It finds 81% of the circles and 92% of the straight lines. Some of that you get for free, since the same thing on a network with all its weights shuffled gets 62% and 76%.</p>
+
+<figure>
+  <a href="../../images/sketch/circles.png"><img src="../../images/sketch/circles.png" alt="24 sketches in grey with the strokes that were taken for circles in red and the ones taken for straight lines in black. Wheels, heads and eyes are red, whiskers and window bars are black. A swan and a guitar body are wrongly red" width="1474" height="609" loading="lazy"></a>
+  <figcaption>What it takes for a circle and for a straight line, in sketches by people that it hadn&rsquo;t seen. The swan and the guitar are not its best work.</figcaption>
+</figure>
+
+<p>It would be nice if there was a single number in there that lights up for circles. I went looking for one on an earlier version of the network and there isn&rsquo;t any. Pushing the network in the &ldquo;circle&rdquo; direction didn&rsquo;t make it draw more circles than a push in a random direction either.</p>
+<p>The last thing to check is if it just copies. For 200 drawings of each of eight kinds I looked up the closest one in the training set, and did the same for 200 real drawings it had never seen. The model&rsquo;s drawings are about as far from their closest match as the real ones are, so it isn&rsquo;t copying. The match for a T. rex is still pretty close, but with 30,000 of them from the same program that is true for any new T. rex.</p>
+
+<figure>
+  <a href="../../images/sketch/copies.png"><img src="../../images/sketch/copies.png" alt="Eight generated drawings above the most similar drawing in the training set. The T. rex, bicycle, ship and castle are similar in pose but differ in details. The owl, elephant, snail and cat are clearly different" width="1814" height="392" loading="lazy"></a>
+  <figcaption>The first drawing of each kind, and the closest one it was trained on.</figcaption>
+</figure>
+
+<h2>Fewer steps</h2>
+<p>A hundred steps with guidance means running the network 200 times, which is about 0.7&nbsp;s for one drawing. The network only knows which way to go right now, so it can&rsquo;t take big steps without cutting corners. But you can train a second one that knows the average direction over a whole stretch, from \(t\) to a later time \(s\):</p>
+\[ u(x_t, t, s) = \frac{1}{s - t}\int_t^s v(x_\tau, \tau)\,d\tau . \]
+<p>With that you can jump. The idea is from <a href="https://arxiv.org/abs/2505.13447">MeanFlow</a>, and the way I train it from <a href="https://arxiv.org/abs/2507.16884">SplitMeanFlow</a>: one long jump has to land in the same spot as two shorter ones. It starts from the finished model and takes another hour of training.</p>
+
+<figure>
+  <a href="../../images/sketch/steps.png"><img src="../../images/sketch/steps.png" alt="The eight detailed drawings made in 1, 2, 4 and 100 steps from the same noise. One step gives the rough shape with wobbly lines, four steps look almost the same as a hundred" width="1620" height="710" loading="lazy"></a>
+  <figcaption>The same noise in 1, 2, 4 and 100 steps.</figcaption>
+</figure>
+
+<p>Four steps look almost the same as a hundred and take 27&nbsp;ms. One step takes 7&nbsp;ms and gets you the rough shape, just very wobbly.</p>
+
+<h2>Drawing on a whiteboard</h2>
+<p>For the course we had a Barrett WAM draw the sketches from the first version. The pen has to stay in contact with the board without digging in, so I built a whiteboard that pushes back. It sits on a four-bar linkage that presses it up against the pen with a constant force, and four linear rods with bearings at its corners keep it level as it moves.</p>
 
 <figure>
   <video controls muted loop playsinline preload="none" poster="../../images/sketch/board.jpg" width="960" height="540">
     <source src="../../images/sketch/board.mp4" type="video/mp4">
   </video>
-  <figcaption>November 17, 2024. Testing the board by hand.</figcaption>
+  <figcaption>Testing the board by hand.</figcaption>
 </figure>
+
+<p>With that the arm only has to follow the points, and the board takes care of the force.</p>
+
+<figure>
+  <video controls muted loop playsinline preload="none" poster="../../images/sketch/wam-drawing.jpg" width="960" height="540">
+    <source src="../../images/sketch/wam-drawing.mp4" type="video/mp4">
+  </video>
+  <figcaption>The WAM drawing a generated sketch on the whiteboard.</figcaption>
+</figure>
+
+<h2>What is left</h2>
+<p>Dragons are still a mess, and so are some of the cats. The detailed model was also still getting better when I stopped training it, so the leaves and sails would probably clean up with a longer run. It only knows its eight scenes, though, and a ninth one means another program. And the WAM hasn&rsquo;t drawn a T. rex yet.</p>
         </div>
         <p class="post-contact">Questions or comments? Email me at <a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a>.</p>
         <nav class="post-nav" aria-label="Older and newer posts"><a href="../dectalk-rnn/index.html">&larr; Writing DECtalk songs with an RNN</a><a href="../hal-leg-boom/index.html">A boom for testing one HAL leg &rarr;</a></nav>
