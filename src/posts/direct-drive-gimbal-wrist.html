@@ -11,15 +11,19 @@ thumb_fit: contain
 <div class="pair portrait">
   <figure>
     <a href="../../images/direct-drive-gimbal-wrist/gimbal-bench.jpg"><img src="../../images/direct-drive-gimbal-wrist/gimbal-bench.jpg" alt="A dark grey C-shaped gimbal holding a black rubber grip, standing on a bench beside an aluminum tube with two black cuffs and green Velcro straps"></a>
-    <figcaption>The gimbal on the bench. The two cuffs on the aluminum tube strap to the operator&rsquo;s forearm.</figcaption>
+    <figcaption>The gimbal on the bench, upside down. The two cuffs on the aluminum tube strap to the operator&rsquo;s forearm.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/direct-drive-gimbal-wrist/gimbal-cad.jpg"><img src="../../images/direct-drive-gimbal-wrist/gimbal-cad.jpg" alt="CAD render of the same gimbal: a curved grey frame, a black grip, a vertical tube and two cuffs"></a>
-    <figcaption>The same parts in CAD.</figcaption>
+    <a href="../../images/direct-drive-gimbal-wrist/render-axes.jpg"><img src="../../images/direct-drive-gimbal-wrist/render-axes.jpg" alt="Render of the same gimbal the other way up: a vertical tube with two open cuffs, a curved frame and a black grip, with the PS, FE and UR axes drawn as coloured rods that cross below the grip" width="1200" height="1600"></a>
+    <figcaption>The same parts in CAD, the other way up. The three axes cross below the grip, near the operator&rsquo;s wrist.</figcaption>
   </figure>
 </div>
 
 <p>My second wrist, after the <a href="../spherical-wrist-agile-eye/index.html">spherical wrist</a>, was a much simpler gimbal for the WAM leader arm, with every joint driven directly because that made it easy to prototype. J5 and J6 use quasi-direct-drive (QDD) actuators for extra torque. A final design would use capstans instead.</p>
+
+<p>The three joints follow the forearm and hand: pronation&ndash;supination (PS), flexion&ndash;extension (FE) and ulnar&ndash;radial deviation (UR). In the CAD their axes cross 86&nbsp;mm below the middle of the grip, close to the operator&rsquo;s own wrist. If they crossed at the grip instead, bending the wrist would swing it around the grip on an arc of radius \(r\), the distance from grip to wrist, and the forearm would have to slide in its cuffs by about</p>
+\[ x = r\,(1 - \cos\theta) . \]
+<p>With \(r = 75\ \text{mm}\) that&rsquo;s 38&nbsp;mm by the time the wrist has bent 60&deg;, and a tight cuff turns it into shear on the forearm.</p>
 
 <p>The wrist was really a way into a bigger question. Until then we&rsquo;d run the WAM in end-effector mode, with the operator holding a handle at the end of the arm. Could it work as an approximate exoskeleton instead, strapped to the operator&rsquo;s forearm? We started from these questions:</p>
 
@@ -110,6 +114,8 @@ thumb_fit: contain
 
 <p>With the passive joint, the operator can put their arm where they want and still stay roughly lined up with the WAM. We only ran a free-motion test, no teleoperated tasks, but it was very promising: much less tiring than before and fairly usable, helped a lot by the WAM&rsquo;s extra range in this layout. It still took a lot of whole-body movement, which suggests it wouldn&rsquo;t work in a dual-arm setup.</p>
 
+<p>Counting links explains the difference. In the plane the elbow bends in, with both shoulders fixed, a rigid cuff turns my arm and the WAM into a four-bar linkage with one degree of freedom. My shoulder and elbow can only move together along one path, and getting off it takes my whole body. A passive joint at the cuff gives back the second freedom. The cost is that my elbow angle and the WAM&rsquo;s no longer have to match.</p>
+
 <p>The passive joint sits quite low on the arm, a limitation of the gimbal. With an actuated wrist it would likely go elsewhere.</p>
 
 <h2>Where the WAM should meet the arm</h2>
@@ -132,5 +138,7 @@ thumb_fit: contain
 
 <p>The gimbal&rsquo;s main lesson was how much the attachment matters: a rigid cuff is uncomfortable, and one passive joint at the forearm is what made the approximate exoskeleton workable.</p>
 
-<h2>Update, November 2025</h2>
-<p>For the next design I went the other way, with an <a href="../end-effector-wrist/index.html">end-effector wrist</a> and nothing strapped to the arm at all. Most of the <a href="../haptic-wrist-barrett/index.html">later wrists in this series</a> were cable-driven.</p>
+<p>On the <a href="../coaxial-semi-differential-wrist/index.html">coaxial wrist</a> a fourth motor does that job, and on the <a href="../wham-wrist/index.html">AW-2</a> (the WHAM wrist) it&rsquo;s a free pivot again, parallel to the leader&rsquo;s elbow.</p>
+
+<h2>What came next</h2>
+<p>For the next design I went the other way, with an <a href="../end-effector-wrist/index.html">end-effector wrist</a> and nothing strapped to the arm at all. The three after that went back to the forearm, with cable drives.</p>

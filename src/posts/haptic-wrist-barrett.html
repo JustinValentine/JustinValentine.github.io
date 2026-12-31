@@ -4,176 +4,138 @@ topics: haptics, mechanisms, machining, electronics, control
 series: haptic-wrist
 series_order: 6
 math: yes
-summary: The last haptic wrist in the series, designed at Barrett Technology in 2026. What I wanted from it, how the cable drives and motors were chosen to get there, how it plays the fast part of a contact, and what it measured on the bench.
+summary: A three-axis force-feedback wrist for the WAM arm that I designed at Barrett Technology in 2026, from the requirements and the cable differential to the production drawings, and what it measured on the bench and on the arm.
 image: images/wrist-front.jpg
 ---
 <p class="byline">2024&ndash;2026. MSc thesis, and four months at Barrett Technology.</p>
 
-<figure class="tall">
-  <a href="../../images/alberta-wrist/worn.jpg"><img src="../../images/alberta-wrist/worn.jpg" alt="A forearm through the aluminum ring of the wrist with the fist around a black handle above it, a strap near the elbow, and the grey WAM arm below" width="828" height="1500"></a>
-  <figcaption>The wrist on the leader arm. The operator&rsquo;s forearm goes through the ring and is strapped in near the elbow.</figcaption>
+<figure>
+  <a href="../../images/wrist-front.jpg"><img src="../../images/wrist-front.jpg" alt="The aluminum wrist on an optical table against a black backdrop: a round base, two quarter-circle sectors on side plates, a spoked pulley between them, a black knurled handle across the top and a blue Puck drive on a motor module at the side" width="1600" height="1000"></a>
+  <figcaption>The finished wrist on the bench. The forearm goes through the round base and the hand holds the black handle.</figcaption>
 </figure>
 
-<p>The Alberta wrist is a force-feedback wrist for a Barrett WAM arm that the operator wears. It mounts on the first four joints of the WAM, and together they make a seven-joint leader for a second WAM, so when the second arm runs into something the operator feels it. It came after the <a href="../wham-wrist/index.html">WHAM wrist</a>, and it&rsquo;s where my search for a wrist design ended. In my thesis it&rsquo;s the P4 wrist, after the Barrett P4 Pucks that drive it.</p>
-<p>I designed it in 2026 over four months at Barrett Technology near Boston, the company that makes the WAM, with guidance from their engineers. The first version of this post was mostly a build log. Since then I&rsquo;ve measured the wrist, used it for about 30 hours of teleoperation and written most of a thesis about it, so this version starts with what I wanted from the wrist and why it&rsquo;s built the way it is. The build photos are still here, further down.</p>
+<p>The Alberta wrist is a force-feedback wrist for a Barrett WAM arm that the operator wears. It mounts on the first four joints of the WAM, and together they make a seven-joint leader for a second WAM. The second arm follows mine, and when it runs into something I feel it at my wrist as well as at my shoulder and elbow.</p>
+<p>I designed it in 2026 over four months at Barrett Technology near Boston, the company that makes the WAM, with guidance from their engineers. I did the mechanism, the motor modules and the tensioners, picked the components and the manufacturers, made the production drawings, and then assembled, wired and programmed it. In my thesis it&rsquo;s the AW-3, for its three driven axes. The two-axis wrist before it is the AW-2, which I called the <a href="../wham-wrist/index.html">WHAM wrist</a> while I was building it.</p>
+
+<figure class="tall">
+  <a href="../../images/alberta-wrist/worn.jpg"><img src="../../images/alberta-wrist/worn.jpg" alt="A forearm through the aluminum ring of the wrist with the fist around a black handle above it, a strap near the elbow, and the grey WAM arm below" width="828" height="1500" loading="lazy"></a>
+  <figcaption>The wrist on the leader arm. The operator&rsquo;s forearm goes through the ring and is strapped in near the elbow.</figcaption>
+</figure>
 
 <h2>Mechanism before control</h2>
 <p>The idea behind the wrist comes from the WAM. Bill Townsend and Ken Salisbury designed that arm so its controller would have little to correct. It has light links and low-ratio cable drives instead of gearboxes, and it turns easily enough by hand that the motors can also sense what the arm is touching. Townsend&rsquo;s 1988 thesis puts it this way: &ldquo;the selection of appropriate mechanical hardware may ultimately be the limiting performance factor in force control.&rdquo;</p>
 <p>The reason is in how a reduction treats the motor behind it. Through a ratio \(N\), the rotor&rsquo;s inertia \(J_m\) and friction \(\tau_f\) reach the joint as</p>
 \[ J_\text{ref} = N^2 J_m, \qquad \tau_\text{ref} = N\,\tau_f . \]
-<p>A 50:1 gearbox makes the motor&rsquo;s friction feel 50 times larger and its rotor 2500 times heavier. You can try to hide that in software, but the wrist has no force sensor at the handle, so the controller only finds out that you&rsquo;re pushing once the joint has moved, and by then you&rsquo;ve already felt the friction. Every correction also arrives a few milliseconds late. So I tried to get as much as I could from the mechanism, and left the controller with whatever remained.</p>
+<p>A 50:1 gearbox makes the motor&rsquo;s friction feel 50 times larger and its rotor 2500 times heavier. You can try to hide that in software, but the wrist has no force sensor at the handle, so the controller only finds out that you&rsquo;re pushing once the joint has moved, and by then you&rsquo;ve already felt the friction. So I built the wrist from the same kind of drive as the arm, got as much as I could from the mechanism, and left the controller with whatever remained.</p>
 
-<h2>What I want from the wrist</h2>
-<p>When Massie and Salisbury built the PHANToM, they asked three things of a haptic device: free space should feel free, solid objects should feel stiff, and the motors shouldn&rsquo;t run out of force. I used the same three, plus two more that come from wearing the wrist on the end of an arm.</p>
-<ul>
-  <li><strong>Free motion.</strong> When the follower isn&rsquo;t touching anything, I shouldn&rsquo;t notice the wrist. That means little friction, little inertia and little cogging.</li>
-  <li><strong>Stiff contact.</strong> When the follower touches something solid, the handle should feel solid. Most people took 2&nbsp;N/mm for a solid wall on the PHANToM, so that&rsquo;s my benchmark.</li>
-  <li><strong>Fast torque.</strong> The first few milliseconds of a hit are what make it feel hard, and the arm is too slow to play them. The wrist has to.</li>
-  <li><strong>Enough torque.</strong> 7&nbsp;N&middot;m of peak on each axis, about what a young man&rsquo;s wrist can manage in its weakest direction, and 2.5&nbsp;N&middot;m continuous.</li>
-  <li><strong>Fit.</strong> It should turn where my wrist turns, and as far as it turns.</li>
-</ul>
-<p>These pull against each other. More torque wants a bigger motor or a higher ratio, and both make free motion worse. Friction is bad in free motion, but it turns out to be part of what keeps a virtual wall stable. The table has what I asked for next to what I got.</p>
+<h2>What I wanted from the wrist</h2>
+<p>When Massie and Salisbury built the PHANToM, they asked three things of a haptic device: free space should feel free, solid objects should feel solid, and the motors shouldn&rsquo;t run out of force. I turned those into numbers from studies of the human wrist.</p>
+<p>The ranges are what people can turn. PS, the roll of the forearm, is 187&deg;, the largest average in a study of fifty adults. FE bends the hand forward and back and UR tilts it from side to side, and ten men gripping a 25&nbsp;mm handle averaged 108&deg; and 55&deg;.</p>
+<p>For torque I asked for a peak of 7&nbsp;N&middot;m on each axis, about the most a young man&rsquo;s wrist can manage in its weakest direction, so that a wall can push back as hard as the operator does. The continuous torque is about a third of that, 2.5&nbsp;N&middot;m. Published endurance curves say a person can hold that effort for about three minutes, so a wrist that can hold it all day should outlast whoever is wearing it.</p>
+<p>For stiffness I used 2&nbsp;N/mm at the handle, which most people took for a solid wall on the PHANToM. For free motion I asked that the rotors add no more than a tenth of a hand&rsquo;s inertia. I couldn&rsquo;t find a study of how much friction or cogging a whole hand can feel, so for those I just tried to get them as low as I could.</p>
+<p>These pull against each other. More torque wants a bigger motor or a higher ratio, and both make free motion worse. The table has what I asked for next to what I got.</p>
 <table class="specs">
-  <tr><th></th><td><strong>Asked for</strong></td><td><strong>Alberta wrist</strong></td></tr>
+  <tr><th></th><td><strong>Asked for</strong></td><td><strong>AW-3</strong></td></tr>
   <tr><th>Pronation&ndash;supination (PS)</th><td>187&deg;</td><td>172&deg;, so 15&deg; short</td></tr>
   <tr><th>Flexion&ndash;extension (FE)</th><td>108&deg;</td><td>131&deg;</td></tr>
   <tr><th>Ulnar&ndash;radial deviation (UR)</th><td>55&deg;</td><td>69&deg;</td></tr>
-  <tr><th>Rotor inertia at the joint</th><td>2.5&nbsp;kg&middot;cm&sup2;, a tenth of a hand</td><td>4.1 on PS, 6.1 on FE and UR. Missed</td></tr>
-  <tr><th>Friction and cogging</th><td>As low as I could get. I found no threshold for what a whole hand can feel</td><td>Sliding friction 0.36, 0.065 and 0.14&nbsp;N&middot;m (PS, FE, UR)</td></tr>
-  <tr><th>Stiffness at the handle</th><td>2&nbsp;N/mm</td><td>5.8 on FE and 6.8 on UR</td></tr>
   <tr><th>Peak torque</th><td>7&nbsp;N&middot;m</td><td>8.4 on PS, 14.4 on FE or UR alone</td></tr>
-  <tr><th>Continuous torque</th><td>2.5&nbsp;N&middot;m</td><td>2.6 on PS, 4.5 on FE or UR alone, but 2.25 each when FE and UR are loaded together</td></tr>
+  <tr><th>Continuous torque</th><td>2.5&nbsp;N&middot;m</td><td>2.6 on PS and 4.5 on FE or UR alone, but only 2.25 each with FE and UR loaded together</td></tr>
+  <tr><th>Rotor inertia at the joint</th><td>2.5&nbsp;kg&middot;cm&sup2;</td><td>4.1 on PS, 6.1 on FE and UR. Missed</td></tr>
+  <tr><th>Stiffness at the handle</th><td>2&nbsp;N/mm</td><td>5.8 on FE and 6.8 on UR</td></tr>
+  <tr><th>Sliding friction</th><td>As low as I could get</td><td>0.36, 0.065 and 0.14&nbsp;N&middot;m (PS, FE, UR)</td></tr>
 </table>
-<p>The torques are the motor ratings times the cable ratios. I haven&rsquo;t checked any of them against a known load yet, and the friction comes from the drives&rsquo; own torque signal, so it has the same caveat.</p>
+<p>The torques are the motor ratings times the cable ratios. I haven&rsquo;t checked them against a known load, and the friction comes from the drives&rsquo; own torque signal, so the same goes for it.</p>
+<figure>
+  <a href="../../images/alberta-wrist/range-gauges.png"><img src="../../images/alberta-wrist/range-gauges.png" alt="Three round gauges with the wrist seen along each axis. A grey arc shows the human range, a coloured arc the range of the wrist and a thin outer arc that of the follower&rsquo;s joint. PS turns 172 degrees for the 187 asked, FE 131 for 108 and UR 69 for 55" width="1800" height="1800" loading="lazy" style="max-width: 34rem"></a>
+  <figcaption>How far each joint turns, against a human wrist and the follower&rsquo;s joint. For FE I assumed a straight wrist sits 40&deg; into flexion from the pose drawn.</figcaption>
+</figure>
 
 <h2>Fitting the operator&rsquo;s arm</h2>
 <figure>
-  <a href="../../images/alberta-wrist/cad-axes.jpg"><img src="../../images/alberta-wrist/cad-axes.jpg" alt="Render of the aluminum wrist with three coloured rods crossing at a black dot in the middle: a vertical blue one labelled PS, a red one through the cage pivots labelled FE and a green one through the pulley labelled UR" width="1600" height="1600" loading="lazy" style="max-width: 32rem"></a>
+  <a href="../../images/alberta-wrist/axes-colour.jpg"><img src="../../images/alberta-wrist/axes-colour.jpg" alt="Render of the aluminum wrist with three coloured rods crossing at a black dot: a vertical blue one labelled PS, an orange one through the cage pivots labelled FE and a green one through the differential pulley labelled UR" width="1600" height="1670" loading="lazy" style="max-width: 30rem"></a>
   <figcaption>The three axes. They cross at the black dot, which is where the operator&rsquo;s wrist joint goes.</figcaption>
 </figure>
-<p>The wrist&rsquo;s three axes meet at one point, and the handle sits 75&nbsp;mm from it so that my own wrist joint lands there. The obvious alternative is to put the axes through the handle. The trouble is that my wrist would then have to swing around the handle every time I bent it, and it would drag my forearm along. Treating the hand as a crank of length \(r\) and the forearm as a slider, bending through \(\theta\) pulls the forearm along by about</p>
+<p>The three axes meet at one point, and the handle sits 75&nbsp;mm from it so that my own wrist joint lands there. The obvious alternative is to put the axes through the handle. The trouble is that my wrist would then have to swing around the handle every time I bent it, and it would drag my forearm along. Treating the hand as a crank of length \(r\) and the forearm as a slider, bending through \(\theta\) pulls the forearm along by about</p>
 \[ x \approx r\,(1 - \cos\theta), \]
-<p>which for 75&nbsp;mm is 38&nbsp;mm at 60&deg; and 75&nbsp;mm at 90&deg;. A strapped-in forearm can&rsquo;t slide that far, so it would just get sheared by the cuff. With the axes through the wrist the forearm stays where it is, and a torque from the motors reaches the hand as a torque.</p>
+<p>which for 75&nbsp;mm is 38&nbsp;mm at 60&deg; and 75&nbsp;mm at 90&deg;. A strapped-in forearm can&rsquo;t slide that far, so it would just get sheared by the cuff.</p>
 <p>The forearm rests on a foam pad with a cuff close to the elbow, both borrowed from Barrett&rsquo;s Burt rehabilitation robot, which were made to fit a lot of different arms. There are three handles. Two are centred on the wrist, one wide and one narrow, and the third is centred on the hand. The handle&rsquo;s angle is set on a detent plate, where four ball-nose spring plungers sit in a row of scallops and a thumb screw holds it down.</p>
-<p>The follower doesn&rsquo;t have a wrist like mine. Its last three joints roll, pitch and roll again, while a human wrist rolls, pitches and yaws. PS and FE map straight onto the first two. UR drives the last roll, and that&rsquo;s the awkward one, because 55&deg; of bending my hand sideways has to cover a joint that turns 344&deg;. I can also drive that joint from a thumb stick, or use the stick to shift the range that UR covers.</p>
+<p>The follower doesn&rsquo;t have a wrist like mine. Its last three joints roll, pitch and roll again, while a human wrist rolls, pitches and yaws. PS and FE map straight onto the first two. UR drives the last roll, and that&rsquo;s the awkward one, because 55&deg; of tilting my hand has to cover a joint that turns 344&deg;. I can also drive that joint from a thumb stick, or use the stick to shift the range that UR covers.</p>
 
 <h2>The mechanism</h2>
 <figure>
-  <a href="../../images/alberta-wrist/cad-hero.jpg"><img src="../../images/alberta-wrist/cad-hero.jpg" alt="Render of the whole wrist: a round base, two quarter-circle sectors on side plates, a spoked pulley in a cage between them, a black knurled grip on top and a motor with a green circuit board on the right" width="1600" height="1600" loading="lazy" style="max-width: 32rem"></a>
-  <figcaption>The whole wrist. The motor drive cables are red and the differential cables blue so you can follow them; the real ones are bare metal. The Pucks, which sit on top of the green boards, aren&rsquo;t shown.</figcaption>
+  <a href="../../images/alberta-wrist/labelled-photo.jpg"><img src="../../images/alberta-wrist/labelled-photo.jpg" alt="Photo of the finished aluminum wrist on an optical table with four labels: input sector, differential pulley, PS platform and Puck P4" width="1800" height="1275" loading="lazy"></a>
+  <figcaption>The finished wrist on its bench plate. The PS platform turns on the black base and carries everything above it.</figcaption>
 </figure>
 <p>The base is the PS stage, a platform that turns on a large bearing around the forearm. Its motor rides on the platform and drives itself around a fixed pulley by cable, at 8.75:1.</p>
 <figure>
-  <a href="../../images/alberta-wrist/cad-ps-drive.jpg"><img src="../../images/alberta-wrist/cad-ps-drive.jpg" alt="Two renders of the PS stage. (a) A silver ring platform carrying a motor, sitting on a blue fixed pulley. (b) The platform removed to show an orange cable running from an anchor around the fixed pulley, several times around the motor pinion, and on around the pulley to a tensioner" width="2000" height="900" loading="lazy"></a>
-  <figcaption>The PS drive. (a) The motor rides on the platform, and the two turn together over the fixed pulley. (b) With the platform and motor taken away and the pulley cut open, you can see the cable (orange) run from its anchor, around the pinion and on to the tensioner. When the pinion turns, it pulls itself around the pulley.</figcaption>
+  <a href="../../images/alberta-wrist/ps-drive-blue.jpg"><img src="../../images/alberta-wrist/ps-drive-blue.jpg" alt="Two renders of the PS stage. (a) A silver ring platform carrying a motor, sitting on a pale blue fixed pulley. (b) The platform removed to show a blue cable running from an anchor around the fixed pulley, several times around the motor pinion, and on around the pulley to a tensioner" width="2000" height="900" loading="lazy"></a>
+  <figcaption>The PS drive. (a) The motor rides on the platform and turns with it. (b) With the platform and motor taken away you can see the cable run from its anchor, around the pinion and on to the tensioner. When the pinion turns, it pulls itself around the pulley.</figcaption>
 </figure>
-<p>Four side plates on the platform carry everything else. Two more motors sit there and each turns an input sector through a 7.51:1 cable stage. The two sectors drive the pulley that holds the handle, and that pulley turns on an axle inside a cage that pivots on the same axis as the sectors. Turn both sectors the same way and the pulley stays locked in the cage while the whole cage swings, which is FE. Turn them opposite ways and the cage stays put while the pulley turns on its axle, which is UR. The WAM uses the same kind of cable differential in its shoulder.</p>
+<p>Four side plates on the platform carry everything else. Two more motors sit there and each turns an input sector through a 7.51:1 cable stage. The two sectors drive the pulley that holds the handle, and that pulley turns on an axle inside a cage that pivots on the same axis as the sectors. The WAM uses the same kind of cable differential in its shoulder.</p>
 <figure>
-  <a href="../../images/alberta-wrist/cad-differential.jpg"><img src="../../images/alberta-wrist/cad-differential.jpg" alt="Two renders of the cable differential. (a) Both blue sectors turned the same way, with the dark cage and silver pulley tilted along with them. (b) The sectors turned in opposite directions, with the cage level and the pulley turned on its axle" width="2000" height="900" loading="lazy"></a>
-  <figcaption>The differential. (a) FE: both sectors turn the same way, and the cage and pulley swing with them. (b) UR: the sectors turn opposite ways, the cage stays put and the pulley turns on its axle. The red and amber cables cross from sector to pulley where the rims meet.</figcaption>
+  <a href="../../images/alberta-wrist/differential-modes.jpg"><img src="../../images/alberta-wrist/differential-modes.jpg" alt="Two renders of the cable differential: a green pulley in a dark cage between two silver sectors. (a) Orange arrows show both sectors turning the same way and the cage tilted with them. (b) Green arrows show the sectors turning opposite ways, with the cage level and the pulley turned" width="2000" height="990" loading="lazy"></a>
+  <figcaption>The differential. (a) Both sectors turn the same way and swing the cage, which is FE. (b) They turn opposite ways and the pulley turns inside the cage, which is UR. The amber cables cross from sector to pulley where the rims meet.</figcaption>
 </figure>
 <p>The nice thing about the differential is that both motors stay down on the platform, and both of them work on both axes. They face each other, so in terms of the joint angles they turn by</p>
-\[ m_a = N(\theta_\text{FE} + \theta_\text{UR}), \qquad m_b = N(-\theta_\text{FE} + \theta_\text{UR}), \]
+\[ \begin{aligned}
+m_a &= N(\theta_\text{FE} + \theta_\text{UR}) \\
+m_b &= N(-\theta_\text{FE} + \theta_\text{UR})
+\end{aligned} \]
 <p>and the torques come back as \(\tau_\text{FE} = N(\tau_a - \tau_b)\) and \(\tau_\text{UR} = N(\tau_a + \tau_b)\). With each motor limited to \(\tau_m\), the two axes share</p>
 \[ |\tau_\text{FE}| + |\tau_\text{UR}| \le 2N\tau_m , \]
-<p>so either axis alone gets both motors, and pushing hard on one leaves less for the other.</p>
+<p>so either axis alone gets both motors, and pushing hard on one leaves less for the other. The travel is shared too. FE loses about a degree for every degree that UR is off centre, because its stops act on the sectors. The stops are inside the mechanism, so there&rsquo;s nothing extra around the hand.</p>
 <figure>
-  <a href="../../images/alberta-wrist/plot-torque-diamond.png"><img src="../../images/alberta-wrist/plot-torque-diamond.png" alt="Scatter plot of UR torque against FE torque. A grey diamond with corners at 4.5 newton metres is the continuous rating, a dashed square at 2.5 is the requirement, and a dense cluster of recorded points sits near the centre with arms along the axes" width="1344" height="1260" loading="lazy" style="max-width: 30rem"></a>
-  <figcaption>The continuous torque FE and UR can share, against what I asked for and what the drives commanded over 30 hours of teleoperation. The corners of the dashed square are the shortfall.</figcaption>
+  <a href="../../images/alberta-wrist/stops.jpg"><img src="../../images/alberta-wrist/stops.jpg" alt="Two face views of the green differential pulley in front of the dark cage arm. (a) The spokes are clear of the thin amber pads on the cage. (b) The pulley is turned until two opposite spokes rest on the pads" width="1900" height="1000" loading="lazy" style="max-width: 34rem"></a>
+  <figcaption>The UR stops, with the outer arm of the cage taken off. The pulley turns until two opposite spokes land on the amber pads.</figcaption>
 </figure>
-<p>The square I asked for doesn&rsquo;t quite fit in the diamond. That turned out not to matter much. Over 30 hours of teleoperation, FE and UR were both above 1&nbsp;N&middot;m for 0.04% of the time, and both above 2&nbsp;N&middot;m for about five seconds in total.</p>
+<p>The motor stages use 1.12&nbsp;mm tungsten cable and the differential 1.37&nbsp;mm stainless. A cable drive is only stiff while both of its branches stay tight, so each pair has a tensioner with a one-way clutch, which takes up slack and doesn&rsquo;t let it back out. I tensioned each cable until it stopped slipping at the largest torque the wrist renders. A pretensioned pair at radius \(R\) has a stiffness of \(2EAR^2/L\), for a cable of modulus \(E\), area \(A\) and free length \(L\). The radius counts twice, so a large pulley helps a lot. The differential&rsquo;s has a radius of about 72&nbsp;mm.</p>
 <figure>
   <a href="../../images/alberta-wrist/cad-exploded.jpg"><img src="../../images/alberta-wrist/cad-exploded.jpg" alt="Exploded render of the wrist with labels: handle, differential cage, differential pulley, input sectors, side plates, cage pivot pins, FE/UR motor modules, PS motor module, PS platform and fixed internal pulley" width="2000" height="1720" loading="lazy"></a>
-  <figcaption>The whole thing taken apart. Cables and most of the screws are left out.</figcaption>
+  <figcaption>The whole wrist taken apart. Cables and most of the screws are left out.</figcaption>
 </figure>
-<p>The drive cables are 1.12&nbsp;mm tungsten rope and the differential uses 1.37&nbsp;mm stainless, with one-way-clutch tensioners that take up the slack and don&rsquo;t let it back out. I tensioned each cable until it stopped slipping at the largest torque the wrist renders. The stiffness of a pretensioned cable pair at radius \(R\) is \(2EAR^2/L\), for a cable of modulus \(E\), area \(A\) and free length \(L\), so the radius of the pulley counts twice.</p>
 
-<h2>Choosing the motor</h2>
-<p>The WHAM wrist uses a CubeMars GL60, a gimbal motor with the rotor on the outside. It makes a lot of torque from very little current, which is nice, but the big rotor is heavy, and the reduction squares that. For this wrist I went to a TQ ILM50x08, a frameless motor with a small rotor on the inside.</p>
+<h2>Choosing the motor and the ratio</h2>
+<p>The AW-2 uses a CubeMars GL60, a gimbal motor with the rotor on the outside. It makes a lot of torque from very little current, which is nice, but the big rotor is heavy, and the reduction squares that. For this wrist I went to a TQ ILM50x08, a frameless motor with a small rotor on the inside.</p>
 <div style="overflow-x: auto">
 <table class="specs">
-  <tr><th></th><td><strong>GL60 (WHAM)</strong></td><td><strong>ILM50x08 (Alberta)</strong></td></tr>
+  <tr><th></th><td><strong>GL60 (AW-2)</strong></td><td><strong>ILM50x08 (AW-3)</strong></td></tr>
   <tr><th>Mass</th><td>230&nbsp;g</td><td>87&nbsp;g</td></tr>
   <tr><th>Torque, rated and peak</th><td>0.60 and 1.75&nbsp;N&middot;m</td><td>0.30 and 0.96&nbsp;N&middot;m</td></tr>
-  <tr><th>Peak torque per kilogram</th><td>7.6&nbsp;N&middot;m/kg</td><td>11.0&nbsp;N&middot;m/kg</td></tr>
   <tr><th>Rotor inertia</th><td>0.355&nbsp;kg&middot;cm&sup2;</td><td>0.054&nbsp;kg&middot;cm&sup2;</td></tr>
   <tr><th>Cable ratio</th><td>9.81 (PS), 9.52 (FE)</td><td>8.75 (PS), 7.51 (FE, UR)</td></tr>
-  <tr><th>Rotor inertia at the joint</th><td>34.2 and 32.2&nbsp;kg&middot;cm&sup2;</td><td>4.1, and 6.1&nbsp;kg&middot;cm&sup2; with both differential motors</td></tr>
+  <tr><th>Rotor inertia at the joint</th><td>34.2 and 32.2&nbsp;kg&middot;cm&sup2;</td><td>4.1 on PS, and 6.1&nbsp;kg&middot;cm&sup2; on FE and UR with both motors</td></tr>
 </table>
 </div>
-<p>It has less torque, but 45% more of it per kilogram, and the rotor has about a seventh of the inertia. At the joints that comes to between a fifth and an eighth of what the WHAM wrist reflects. It&rsquo;s also small enough to fit on the platform, which a motor hanging off the end of somebody&rsquo;s arm really needs to be.</p>
-<figure>
-  <a href="../../images/alberta-wrist/motor-section.png"><img src="../../images/alberta-wrist/motor-section.png" alt="Labelled section through the motor module: Puck at the top, interface board and board adapter, bearing cap, two ball bearings, stator and rotor, Hall-sensor board, encoder magnet, wave spring and shim, motor housing and the hollow cable pinion" width="1400" height="887" loading="lazy" style="max-width: 34rem"></a>
-  <figcaption>Section through a motor module, from my thesis: the stator and rotor between two bearings, the hollow cable pinion, the encoder magnet at the end of the shaft, and the interface board and Puck on the back.</figcaption>
-</figure>
+<p>It has less torque, but 45% more of it per kilogram, and at the joints its rotor adds between a fifth and an eighth of what the AW-2&rsquo;s does. It&rsquo;s also small enough to ride on the platform.</p>
 <p>Then there&rsquo;s the ratio. The torque I asked for sets a floor and the rotor inertia sets a ceiling. With two motors sharing two axes:</p>
 \[ \begin{aligned}
 \text{peak:}\ \  & N \ge \frac{\hat\tau}{2\tau_\text{peak}} = 3.6 \\
 \text{continuous:}\ \  & N \ge \frac{\bar\tau_\text{FE} + \bar\tau_\text{UR}}{2\tau_\text{rated}} = 8.3 \\
 \text{inertia:}\ \  & N \le \sqrt{\frac{0.1\,J_\text{hand}}{2J_m}} = 4.8
 \end{aligned} \]
-<p>for 7&nbsp;N&middot;m of peak \(\hat\tau\), 2.5&nbsp;N&middot;m of continuous \(\bar\tau\) on both axes at once, and rotors that add no more than a tenth of a 25&nbsp;kg&middot;cm&sup2; hand. You can&rsquo;t be above 8.3 and below 4.8, so something has to give. The 7.51 in the wrist is closer to the torque side. On the bench the rotors came out to 19% of the inertia on FE and 27% on UR, so by now the links and pulleys weigh more than the motors do, and a lighter rotor wouldn&rsquo;t help much.</p>
-<p>The other thing a reduction multiplies is cogging, the torque that pulls a rotor toward certain angles as its magnets pass the iron in the stator. The first version of this post ranked it below rotor inertia, since in principle you can measure it and cancel it. I don&rsquo;t think that&rsquo;s right anymore. In the closest case I could find to this wrist, a motor from the same family behind a 10:1 cable drive, the best correction table took out 39% of the ripple in RMS but only 15% peak to peak, and half of the models tried made it worse. Neither of my wrists compensates it. So cogging has to be dealt with when you pick the motor and the ratio, the same as inertia.</p>
-<p>In July I had worked out the ratio for a set of CubeMars motors and picked the frameless RI50 at 5:1. Then it turned out that the Puck can&rsquo;t control its winding, so it never made it into the wrist.</p>
-
-<h3>What that feels like</h3>
+<p>for 7&nbsp;N&middot;m of peak \(\hat\tau\), 2.5&nbsp;N&middot;m of continuous \(\bar\tau\) on both axes at once, and rotors that add no more than a tenth of a 25&nbsp;kg&middot;cm&sup2; hand. You can&rsquo;t be above 8.3 and below 4.8, so something has to give. The pulleys also go around the hand, so making them bigger takes away room for it. I leaned toward torque. At 7.51 the rotors add about a quarter of a hand instead of a tenth, and FE and UR get 2.25&nbsp;N&middot;m each when both are loaded, a little under the 2.5 I wanted.</p>
 <figure>
-  <a href="../../images/alberta-wrist/plot-free-motion.png"><img src="../../images/alberta-wrist/plot-free-motion.png" alt="Five small plots of the torque needed to turn each joint slowly over 30 degrees, forward and backward. WHAM FE swings between about 0.2 and 1.2 newton metres every few degrees. The Alberta FE and UR traces stay close to zero and nearly flat" width="2016" height="756" loading="lazy"></a>
-  <figcaption>The torque it takes to turn each joint slowly in both directions, at 2&deg;/s on the WHAM wrist and 1&deg;/s on the Alberta wrist. The gap between the two lines is friction and the ripple is mostly locked to the motor&rsquo;s angle.</figcaption>
+  <a href="../../images/alberta-wrist/torque-diamond.png"><img src="../../images/alberta-wrist/torque-diamond.png" alt="Map of UR torque against FE torque. A grey diamond with corners at 4.5 newton metres is the continuous rating, a dashed square at 2.5 is what was asked for, and recorded torques are shaded blue, darkest at the centre" width="1400" height="1325" loading="lazy" style="max-width: 30rem"></a>
+  <figcaption>The continuous torque that FE and UR share, over what the controller asked of them in 27.7 hours of teleoperation. Darker blue means more often, on a log scale. The corners of the dashed square are the shortfall.</figcaption>
 </figure>
-<p>This is the clearest difference between the two wrists. The FE joint of the WHAM wrist swings between about 0.2 and 1.2&nbsp;N&middot;m every 2.7&deg;, which works against any fine positioning. On the Alberta wrist the ripple is 0.14, 0.08 and 0.10&nbsp;N&middot;m peak to peak on PS, FE and UR, against 0.32 and 0.69 on the WHAM&rsquo;s PS and FE. I can&rsquo;t say it&rsquo;s all cogging, since the drives were on and part of it could come from how they switch and measure current.</p>
-<p>FE and UR are also light, 32 and 23&nbsp;kg&middot;cm&sup2;, which is about the inertia of a hand. Their friction at the handle is about 1 and 2&nbsp;N. PS is the worst of the three, with 0.36&nbsp;N&middot;m of sliding friction and 140&nbsp;kg&middot;cm&sup2;. It carries everything else, on a bearing big enough to put an arm through.</p>
+<p>In use that shortfall hardly came up. Over 27.7 hours of teleoperation FE and UR were both above 1&nbsp;N&middot;m for 0.03% of the time, and both above 2&nbsp;N&middot;m for about four seconds in total. The rating was passed mostly in a single 26-second stretch of sideways loading, almost all of it on FE.</p>
+<p>The other thing a reduction multiplies is cogging, the torque that pulls a rotor toward certain angles as its magnets pass the iron in the stator. You can measure it and try to cancel it, but in the closest case I could find to this wrist, a motor from the same family behind a 10:1 cable drive, the best correction table took out 39% of the ripple in RMS and only 15% peak to peak. Neither of my wrists compensates it, so it has to be dealt with when you pick the motor and the ratio, the same as inertia.</p>
+<p>In July I had worked out the ratio for a set of CubeMars motors and picked the frameless RI50 at 5:1. Then I found out that the Puck can&rsquo;t control its winding, so it never made it into the wrist.</p>
 
-<h2>The fast part of a contact</h2>
-<p>How hard something feels has a lot to do with how quickly the force comes up when you first touch it, more than with how stiff the spring behind it is. A short decaying vibration played right at contact also makes a virtual wall feel more real, which Kuchenbecker and others showed about twenty years ago. Both of those are over in a few hundredths of a second.</p>
-<p>The WAM can&rsquo;t play them. Its force channels pass little above 40&nbsp;Hz. The wrist is right at the hand, with small motors and light joints. So the work is split: the arm stops you, and the wrist plays the fast part. It gets three things:</p>
-<ul>
-  <li>the twist of the impact,</li>
-  <li>a 100&nbsp;Hz click that decays over 40&nbsp;ms whenever the follower makes contact, scaled by how fast it was moving, and</li>
-  <li>the vibration that the force sensor on the follower picks up above 80&nbsp;Hz.</li>
-</ul>
-<p>All three are played open loop. Nothing checks whether the torque came out right, so it&rsquo;s down to the hardware to produce what it&rsquo;s told, which is mechanism before control again. Three parts of the mechanism matter, and then the loop that drives it.</p>
+<h2>The motor module and the drives</h2>
 <figure>
-  <a href="../../images/alberta-wrist/plot-fast-torque.png"><img src="../../images/alberta-wrist/plot-fast-torque.png" alt="Chart along a frequency axis from 0 to 500 hertz. Arm force channels reach 40 hertz, the click is at 100, and the vibration spans 80 to 250. Below, the first cable resonances of the WHAM wrist are at 39 and 66 hertz and the Alberta PS at 98, with FE and UR above 100, and the motor winding reaches 440 hertz" width="2016" height="980" loading="lazy"></a>
-  <figcaption>Top: what gets sent to the hand. Bottom: what the hardware can pass on.</figcaption>
+  <a href="../../images/alberta-wrist/motor-module-section.png"><img src="../../images/alberta-wrist/motor-module-section.png" alt="Labelled section through the motor module: Puck at the top, interface board and adapter, bearing cap, two ball bearings, stator and rotor, Hall-sensor board, encoder magnet, wave spring and shim, motor housing and the hollow cable pinion" width="1340" height="847" loading="lazy" style="max-width: 34rem"></a>
+  <figcaption>Section through a motor module. The rotor sits on a hollow shaft between two bearings, one end of the shaft is the cable pinion and the other holds the encoder magnet, which faces the Puck.</figcaption>
 </figure>
-<p><strong>The winding.</strong> Torque follows current, and a motor winding is an inductor, so the current can&rsquo;t jump. How fast the torque at the joint can change depends on the voltage left over to push it:</p>
-\[ \dot\tau \le N k_t\,\frac{V - Ri - k_e\omega}{L} , \]
-<p>where \(V\) is the bus voltage, \(R\) and \(L\) are the winding&rsquo;s resistance and inductance, \(k_t\) is the torque constant and \(k_e\omega\) is the back-EMF. A bigger ratio \(N\) would help here, but everything else wants the ratio low, so the motor itself has to be quick. More turns in the winding don&rsquo;t help either. They raise \(k_t\) in proportion, but \(L\) with the square. The ILM50 has 0.54&nbsp;&Omega; and 0.49&nbsp;mH, and on the WAM&rsquo;s 48&nbsp;V bus it can go from nothing to its peak current in about 0.2&nbsp;ms.</p>
-<p>The same thing decides how fast a vibration it can play. To push a current of amplitude \(i\) through the winding at a frequency \(f\) takes a voltage of about</p>
-\[ V \approx i\,\sqrt{R^2 + (2\pi f L)^2} . \]
-<p>At low frequencies that&rsquo;s just the resistance. The inductance catches up with it at about 175&nbsp;Hz and takes over from there. At the motor&rsquo;s full 16.6&nbsp;A peak, a 100&nbsp;Hz tone needs about 10&nbsp;V and a 250&nbsp;Hz tone about 16&nbsp;V. Even with only half of the bus voltage to work with, the winding could carry its peak current up to about 440&nbsp;Hz. The click and the vibration are limited to well under the peak torque, so the winding isn&rsquo;t what limits them.</p>
-<p><strong>The cable.</strong> A cable is a spring between the motor and the joint, and above its first resonance less and less of a fast torque makes it through. On the WHAM wrist that resonance is at 39&nbsp;Hz on FE and 66&nbsp;Hz on PS, so a 100&nbsp;Hz click would reach the handle weakened. On the Alberta wrist it&rsquo;s near 98&nbsp;Hz on PS, and FE and UR had none below 100&nbsp;Hz.</p>
-<p><strong>The inertia.</strong> A quick torque has to accelerate the joint as well as the hand. If the hand were a rigid 25&nbsp;kg&middot;cm&sup2;, it would get 44% of a fast torque on this wrist&rsquo;s FE, against 17% on the WHAM&rsquo;s. The small rotor is doing two jobs, then. It makes free motion light, and it leaves more of a click for the hand.</p>
-<p><strong>The loop.</strong> This is the part that does run out. The controller sends a new torque every 2&nbsp;ms, and it takes at least two commands to make one cycle, one up and one down, so 250&nbsp;Hz is the fastest tone a 500&nbsp;Hz loop can ask for. It doesn&rsquo;t come out at full size either. On the bench the Puck doesn&rsquo;t step to each new torque, it ramps to it over the next 2&nbsp;ms, and drawing a sine wave out of straight lines shrinks it by</p>
-\[ \left(\frac{\sin \pi f T_s}{\pi f T_s}\right)^{\!2}, \qquad T_s = 2\ \text{ms}. \]
-<table class="specs">
-  <tr><th>Tone</th><td><strong>Commands per cycle</strong></td><td><strong>Voltage at peak current</strong></td><td><strong>Size after the ramp</strong></td></tr>
-  <tr><th>100&nbsp;Hz (the click)</th><td>5</td><td>10&nbsp;V</td><td>88%</td></tr>
-  <tr><th>150&nbsp;Hz</th><td>3.3</td><td>12&nbsp;V</td><td>74%</td></tr>
-  <tr><th>250&nbsp;Hz</th><td>2</td><td>16&nbsp;V</td><td>41%</td></tr>
-</table>
-<p>These are calculated, not measured. A 100&nbsp;Hz click gets through nearly whole, which is a good reason to put it there, and by 250&nbsp;Hz less than half of the vibration is left. The motor could change its torque about ten times faster than the loop asks it to, so a faster loop would get more out of the same hardware. The follower&rsquo;s sensor reading is also a few milliseconds old by the time it reaches the leader.</p>
-<p>Both the click and the vibration are part of the teleoperation controller now, but I haven&rsquo;t tested them by switching each one off. So I can say that the wrist should be able to play them, but not yet how much they add.</p>
-
-<h2>Then the control</h2>
-<p>Each motor has a Barrett Puck P4 on the back, the same drives as the arm, so the wrist is just three more joints on the WAM&rsquo;s bus, under the same control library and the same safety board. The Pucks take a torque command every 2&nbsp;ms, and the wrist&rsquo;s torques are worked out in the same 500&nbsp;Hz loop as the arm&rsquo;s.</p>
-<p>The control question I spent the most time on is how stiff a wall the wrist can hold before it starts to buzz. A virtual wall is a spring, and a spring that answers late pushes back a little too hard on the way out. To first order a delay \(T\) turns a stiffness \(K\) into negative damping \(-KT\). A joint with only its own viscous damping would give up at a few N&middot;m/rad. Mine hold much more than that, because dry friction soaks up small oscillations. Following Diolaiti and others, the limit for a disturbance of speed \(v\) should be about</p>
-\[ K^* = \frac{b + B + 4F/\pi v}{T}, \]
-<p>where \(F\) is the joint&rsquo;s friction, \(b\) its damping and \(B\) whatever damping I add in software. Notice that inertia and motor torque aren&rsquo;t in there.</p>
-<figure>
-  <a href="../../images/alberta-wrist/plot-stiffness-limit.png"><img src="../../images/alberta-wrist/plot-stiffness-limit.png" alt="Log-log plot of measured stiffness limit against the limit predicted from friction and delay for PS, FE and UR, for pulses and wall impacts, with a grey band around the diagonal" width="1344" height="1260" loading="lazy" style="max-width: 30rem"></a>
-  <figcaption>Eighteen stiffness limits measured with no added damping, on both wrists and at different loop delays. Ten are inside the grey band, within a factor of 1.6 of the prediction. The bars show the stiffnesses tested on either side of each limit.</figcaption>
-</figure>
-<p>With the loop on the control PC, where I measured 3.0 to 4.4&nbsp;ms between a reading and its torque, PS held 327&nbsp;N&middot;m/rad, FE held 33 and UR held 38. At the handle the last two are 5.8 and 6.8&nbsp;N/mm. Those are for recovering from a short pulse. Hitting a wall at speed is harder, and with no damping FE started to bounce somewhere between 1.8 and 3.6&nbsp;N/mm, right around my benchmark. Adding damping got it to 8.9. These also come from the motor encoders with nobody holding the handle, so they leave out the stretch in the cable.</p>
-<p>FE and UR have the least friction, and they also hold the softest walls. That&rsquo;s what the formula predicts, although the joints differ in inertia as well, so I can&rsquo;t pin all of it on friction. It makes shortening the delay attractive, since that costs nothing in free motion. It also means you have to be careful with friction compensation. By the same formula, cancelling 80% of the friction on PS would drop its wall from 327 to somewhere between 60 and 90&nbsp;N&middot;m/rad. I haven&rsquo;t tested that one, but on the leader the compensation backs off when there&rsquo;s contact.</p>
-<p>All of the measurements, including bandwidth (33 to 40&nbsp;Hz), are in the <a href="../wrist-test-suite/index.html">test suite post</a>.</p>
+<p>All three motors sit in the same module. The rotor goes on a hollow shaft, and the shaft&rsquo;s other job is to be the cable pinion, so there&rsquo;s no coupling between the motor and the cable. The pinion hangs out past the front bearing, which a wave spring keeps preloaded. I checked that overhang with finite elements. A 116&nbsp;N cable pull bends the tip of the 7075 shaft by 3.8&nbsp;&micro;m and stresses it to about 2.4% of yield.</p>
+<p>Each motor has a Barrett Puck P4 on the back, the same kind of drive as the rest of the arm. The wrist runs on the WAM&rsquo;s 48&nbsp;V supply, CAN bus and safety board, so to the control library it&rsquo;s just three more joints, and its torques are worked out in the same 500&nbsp;Hz loop as the arm&rsquo;s. It weighs 2.12&nbsp;kg, or 2.82&nbsp;kg with the arm attachment, and the WAM is rated to carry 4&nbsp;kg at its end.</p>
 
 <h2>Is it strong enough?</h2>
-<p>A stiff cable isn&rsquo;t much use on a frame that bends, so I ran linear FEA on the structure, with 100&nbsp;N pushes in three directions at the wrist centre and 9.1&nbsp;N&middot;m about the FE and PS axes. The cage peaks at 67&nbsp;MPa, a safety factor of about 4 in 6061-T6, and the platform and side plates at 39&nbsp;MPa. The pinion shafts are nowhere near their limit.</p>
+<p>A stiff cable isn&rsquo;t much use on a frame that bends, so I ran linear FEA on the structure, with 100&nbsp;N pushes in three directions at the wrist centre and 9.1&nbsp;N&middot;m about the FE and PS axes. The cage peaks at 67&nbsp;MPa, a safety factor of about 4 in 6061-T6, and the platform and side plates at 39&nbsp;MPa.</p>
 <figure>
-  <a href="../../images/alberta-wrist/cage-fea.jpg"><img src="../../images/alberta-wrist/cage-fea.jpg" alt="Five finite-element stress plots of the differential cage under different loads, colored from pale yellow to dark purple, and a bar chart of wrist-centre displacement for each case" width="2000" height="930" loading="lazy"></a>
-  <figcaption>The differential cage under the five loads. Stress runs from pale yellow (low) to purple, and the last panel is how far the wrist centre moves in each case.</figcaption>
+  <a href="../../images/alberta-wrist/cage-stress.jpg"><img src="../../images/alberta-wrist/cage-stress.jpg" alt="Two stress plots of the differential cage from pale yellow for low stress to dark purple near 70 megapascals, one for a 100 newton push down and one for 9.1 newton metres against the FE stop. The highest stress is around the axle bore and the arms next to it" width="2000" height="700" loading="lazy"></a>
+  <figcaption>Stress in the differential cage for two of the five loads. The one on the right gives the 67&nbsp;MPa peak.</figcaption>
 </figure>
 <p>The handle is the weak part. Its side arms are only 1.8&nbsp;mm thick where they run diagonally to the hub, and in this analysis only the straight push down stays under yield. The wrist centre moves by 4.6 to 10&nbsp;mm in those cases, against 0.65&nbsp;mm at most for the cage.</p>
 
@@ -185,76 +147,114 @@ image: images/wrist-front.jpg
 <p>The first version was cardboard and hot glue. From June to late July I printed versions in black plastic to work out the ergonomics, and the handle changed the most from one print to the next.</p>
 <div class="pair natural">
   <figure>
-    <a href="../../images/alberta-wrist/printed-differential.jpg"><img src="../../images/alberta-wrist/printed-differential.jpg" alt="A black printed differential on a desk: a flat pulley strung with steel cable between two upright sectors, with a cylindrical handle on a bracket above" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/printed-differential.jpg"><img src="../../images/alberta-wrist/printed-differential.jpg" alt="A black printed differential on a desk: a flat pulley strung with steel cable between two upright sectors, with a cylindrical handle on a bracket above" width="1400" height="1400" loading="lazy"></a>
     <figcaption>June 10. A printed differential strung with steel cable, with a handle on a bracket above.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/printed-on-arm.jpg"><img src="../../images/alberta-wrist/printed-on-arm.jpg" alt="A black printed sector and a handle arm held against a forearm, with a purple pivot at the wrist and the handle in the fist" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/printed-on-arm.jpg"><img src="../../images/alberta-wrist/printed-on-arm.jpg" alt="A black printed sector and a handle arm held against a forearm, with a purple pivot at the wrist and the handle in the fist" width="1400" height="1400" loading="lazy"></a>
     <figcaption>June 23. A printed sector and handle held against my arm, with the pivot (purple) at my wrist.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/printed-side-handle.jpg"><img src="../../images/alberta-wrist/printed-side-handle.jpg" alt="A complete black printed wrist on a desk: a ring at the bottom, side plates, two sectors, the differential, a round motor housing on the right and a handle on an arm off one side" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/printed-side-handle.jpg"><img src="../../images/alberta-wrist/printed-side-handle.jpg" alt="A complete black printed wrist on a desk: a ring at the bottom, side plates, two sectors, the differential, a round motor housing on the right and a handle on an arm off one side" width="1300" height="1300" loading="lazy"></a>
     <figcaption>July 17. A whole printed wrist, PS ring at the bottom, with the handle on an arm off one side of the pulley.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/printed-final-layout.jpg"><img src="../../images/alberta-wrist/printed-final-layout.jpg" alt="A black printed wrist on a desk next to a digital caliper, with a knurled grip over a spoked pulley and a blue Puck on the motor housing" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/printed-final-layout.jpg"><img src="../../images/alberta-wrist/printed-final-layout.jpg" alt="A black printed wrist on a desk next to a digital caliper, with a knurled grip over a spoked pulley and a blue Puck on the motor housing" width="1400" height="1400" loading="lazy"></a>
     <figcaption>July 21. A later print with a knurled grip and a Puck on its motor housing, close to the final layout.</figcaption>
   </figure>
 </div>
-<p>Barrett had the parts for three wrists made by an outside shop, and they were on a bench by August 24. The cage, platform, side plates, differential pulley and handle are 6061-T6 aluminum, and the pinion shafts are 7075-T6.</p>
+<p>I set the tolerances, made the production drawings and picked the manufacturers. Barrett had the parts for three wrists made by an outside shop, and they were on a bench by August 24. The cage, platform, side plates, differential pulley and handle are 6061-T6 aluminum, and the pinion shafts are 7075-T6.</p>
 <figure>
   <a href="../../images/alberta-wrist/parts-bench.jpg"><img src="../../images/alberta-wrist/parts-bench.jpg" alt="A blue workbench covered in white foam sheet with rows of matte aluminum parts: three spoked pulleys and six cage arms on the left, and plates, sectors, shafts and housings on the right" width="1400" height="565" loading="lazy"></a>
   <figcaption>August 24. Two wrists to assemble and a set of spares, with the differential pulleys and cage arms on the left.</figcaption>
 </figure>
 <div class="pair portrait">
   <figure>
-    <a href="../../images/alberta-wrist/diff-pulley.jpg"><img src="../../images/alberta-wrist/diff-pulley.jpg" alt="A hand holding a thin aluminum pulley with a round rim, four spokes in an X and a large centre bore" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/diff-pulley.jpg"><img src="../../images/alberta-wrist/diff-pulley.jpg" alt="A hand holding a thin aluminum pulley with a round rim, four spokes in an X and a large centre bore" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 24. A differential pulley.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/detent-plate.jpg"><img src="../../images/alberta-wrist/detent-plate.jpg" alt="The face of an aluminum differential pulley on white foam, with a bearing in its centre bore, and beside it a small plate with two rows of red-marked scallops" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/detent-plate.jpg"><img src="../../images/alberta-wrist/detent-plate.jpg" alt="The face of an aluminum differential pulley on white foam, with a bearing in its centre bore, and beside it a small plate with two rows of red-marked scallops" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 26. The face of a differential pulley, with the handle&rsquo;s detent plate beside it.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/ps-platform.jpg"><img src="../../images/alberta-wrist/ps-platform.jpg" alt="A hand holding a large aluminum ring with two slotted uprights and a tab with a round hole" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/ps-platform.jpg"><img src="../../images/alberta-wrist/ps-platform.jpg" alt="A hand holding a large aluminum ring with two slotted uprights and a tab with a round hole" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 28. The PS platform, which carries the PS motor and the side plates.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/fixed-pulley.jpg"><img src="../../images/alberta-wrist/fixed-pulley.jpg" alt="A hand inside a large flanged aluminum ring with a lug on one side" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/fixed-pulley.jpg"><img src="../../images/alberta-wrist/fixed-pulley.jpg" alt="A hand inside a large flanged aluminum ring with a lug on one side" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 26. The fixed internal pulley that the PS motor drives against.</figcaption>
   </figure>
 </div>
-<p>The motor modules went together over the next two days.</p>
+<p>I did the assembly and the wiring. The motor modules went together over the next two days.</p>
 <div class="pair portrait">
   <figure>
-    <a href="../../images/alberta-wrist/rotor-shaft.jpg"><img src="../../images/alberta-wrist/rotor-shaft.jpg" alt="Fingers holding a small grooved aluminum shaft with a ring of rotor magnets on it" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/rotor-shaft.jpg"><img src="../../images/alberta-wrist/rotor-shaft.jpg" alt="Fingers holding a small grooved aluminum shaft with a ring of rotor magnets on it" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 24. A rotor on its hollow pinion shaft. The cable wraps in the grooves.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/motor-housing.jpg"><img src="../../images/alberta-wrist/motor-housing.jpg" alt="A palm holding a round aluminum motor housing with a scalloped flange and a bearing seated inside" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/motor-housing.jpg"><img src="../../images/alberta-wrist/motor-housing.jpg" alt="A palm holding a round aluminum motor housing with a scalloped flange and a bearing seated inside" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 24. A motor housing with its front bearing in.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/motor-module.jpg"><img src="../../images/alberta-wrist/motor-module.jpg" alt="A hand holding an assembled motor module from the front, with a grooved pinion sticking out of the flange" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/motor-module.jpg"><img src="../../images/alberta-wrist/motor-module.jpg" alt="A hand holding an assembled motor module from the front, with a grooved pinion sticking out of the flange" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 25. A module from the front, with the pinion sticking out.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/stator-hall-board.jpg"><img src="../../images/alberta-wrist/stator-hall-board.jpg" alt="A motor housing in a palm with the stator inside and a green ring-shaped circuit board on top of it, with black wires coming off" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/stator-hall-board.jpg"><img src="../../images/alberta-wrist/stator-hall-board.jpg" alt="A motor housing in a palm with the stator inside and a green ring-shaped circuit board on top of it, with black wires coming off" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 25. A stator in its housing, with the Hall-sensor board on it.</figcaption>
   </figure>
 </div>
 <div class="pair portrait">
   <figure>
-    <a href="../../images/alberta-wrist/first-assembled.jpg"><img src="../../images/alberta-wrist/first-assembled.jpg" alt="A hand holding an assembled aluminum wrist with a knurled grip, the spoked pulley, an aluminum sector on one side and a black printed sector on the other" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/first-assembled.jpg"><img src="../../images/alberta-wrist/first-assembled.jpg" alt="A hand holding an assembled aluminum wrist with a knurled grip, the spoked pulley, an aluminum sector on one side and a black printed sector on the other" width="1050" height="1400" loading="lazy"></a>
     <figcaption>August 26. The first wrist together, still with a printed sector on one side.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/alberta-wrist/on-wam.jpg"><img src="../../images/alberta-wrist/on-wam.jpg" alt="Looking down on the aluminum wrist mounted on a white WAM arm, with the knurled handle, an arm marked J7 in marker, and a Puck on a motor module" loading="lazy"></a>
+    <a href="../../images/alberta-wrist/on-wam.jpg"><img src="../../images/alberta-wrist/on-wam.jpg" alt="Looking down on the aluminum wrist mounted on a white WAM arm, with the knurled handle, an arm marked J7 in marker, and a Puck on a motor module" width="1050" height="1400" loading="lazy"></a>
     <figcaption>September 23. The wrist on a WAM at Barrett.</figcaption>
   </figure>
 </div>
 
-<h2>At IROS and in the lab</h2>
+<h2>How it feels in free motion</h2>
+<p>I built <a href="../wrist-test-suite/index.html">a set of bench tests</a> and ran them on both wrists, with nobody holding the handle.</p>
+<figure>
+  <a href="../../images/alberta-wrist/free-motion.png"><img src="../../images/alberta-wrist/free-motion.png" alt="Two plots of the torque needed to turn a joint slowly over 30 degrees. On the left, FE of the AW-2 swings between about 0.2 and 1.2 newton metres every few degrees. On the right, the three joints of the AW-3 are nearly flat, with PS near 0.4, UR near 0.14 and FE near 0.06" width="1800" height="1000" loading="lazy"></a>
+  <figcaption>The torque it takes to turn a joint slowly, forward (solid) and backward (dashed), at 2&deg;/s on the AW-2 and 1&deg;/s on the AW-3. The gap between solid and dashed is friction, and the ripple mostly follows the motor&rsquo;s angle.</figcaption>
+</figure>
+<p>This is the clearest difference between the two. The FE joint of the AW-2 swings between about 0.2 and 1.2&nbsp;N&middot;m every 2.7&deg;, which works against any fine positioning. On the AW-3 the ripple is 0.14, 0.08 and 0.10&nbsp;N&middot;m peak to peak on PS, FE and UR, against 0.32 and 0.69 on the AW-2&rsquo;s PS and FE. I can&rsquo;t say it&rsquo;s all cogging, since the drives were on and part of it could come from how they switch and measure current.</p>
+<p>The three joints of the AW-3 came out very different from each other. FE and UR have inertias of 32 and 23&nbsp;kg&middot;cm&sup2;, about that of a hand, and friction worth about 1 and 2&nbsp;N at the handle. PS has 140&nbsp;kg&middot;cm&sup2; and the most friction of the three, since it carries everything else on a bearing big enough to put an arm through. The rotors are only 3% of the inertia on PS, 19% on FE and 27% on UR, so an even lighter motor wouldn&rsquo;t help much. The weight is in the links and pulleys now.</p>
+<p>In a &plusmn;20&deg; swing at 1&nbsp;Hz, FE and UR add 0.11 and 0.17&nbsp;N&middot;m. A person&rsquo;s own wrist takes 0.34 to 0.65&nbsp;N&middot;m to bend that far just from its passive stiffness, so the device adds at most half of that. PS adds 0.55.</p>
+
+<h2>What low friction costs in contact</h2>
+<figure>
+  <a href="../../images/alberta-wrist/friction-trade.png"><img src="../../images/alberta-wrist/friction-trade.png" alt="Two bar charts for PS, FE and UR. Left: torque added to a 20 degree swing at 1 hertz, 0.55, 0.11 and 0.17 newton metres, split into friction and inertia. Right: stiffest spring held, 327, 33 and 38 newton metres per radian at 500 hertz and 191, 20 and 28 at 250 hertz" width="1800" height="875" loading="lazy"></a>
+  <figcaption>What each joint adds to a &plusmn;20&deg; swing at 1&nbsp;Hz, calculated from its measured friction and inertia (left), and the stiffest spring it held on the bench with no added damping (right).</figcaption>
+</figure>
+<p>The joints that are nicest in free motion hold the softest walls. With no added damping, PS recovered from a short pulse at up to 327&nbsp;N&middot;m/rad, FE at 33 and UR at 38. At the handle the last two are 5.8 and 6.8&nbsp;N/mm, about three times my benchmark.</p>
+<p>A virtual wall is a spring, and a spring that answers late pushes back a little too hard on the way out. To first order a delay \(T\) turns a stiffness \(K\) into negative damping \(-KT\). On this wrist 2.7 to 3.7&nbsp;ms pass between a reading and the torque it produces, and with that much delay a joint with only its own viscous damping would give up at a few N&middot;m/rad. Mine hold much more because dry friction soaks up small oscillations. Following Diolaiti and others, the limit for a disturbance of speed \(v\) should be about</p>
+\[ K^* = \frac{b + B + 4F/\pi v}{T}, \]
+<p>where \(F\) is the joint&rsquo;s friction, \(b\) its damping and \(B\) whatever damping I add in software. It&rsquo;s an estimate, and some of the limits I measured came in under it.</p>
+<p>What I trust more is changing one thing on one joint. Halving the loop rate, which makes the delay longer, or hitting a wall twice as fast lowered the limit in all eleven comparisons I have across the two wrists, by roughly the amount the formula predicts. I haven&rsquo;t varied friction on its own. FE and UR also have less inertia than PS, so I can&rsquo;t pin all of the difference between the joints on friction.</p>
+<p>A shorter delay is the better way to a stiffer wall, since it costs nothing in free motion. It also means you have to be careful with friction compensation. Friction that the motors cancel can&rsquo;t soak anything up, so on the leader the compensation fades out in contact.</p>
+<p>Hitting a wall at speed is harder than recovering from a pulse. At 120&deg;/s and with no damping, FE started to bounce somewhere between 1.8 and 3.6&nbsp;N/mm, right around my benchmark, and UR between 3.6 and 8.9. Adding damping got FE to 8.9. All of these come from the motor encoders, so they leave out the stretch in the cable.</p>
+
+<h2>The fast part of a contact</h2>
+<p>How hard something feels has a lot to do with how quickly the force comes up when you first touch it. A short decaying vibration played right at contact also makes a virtual wall feel more real, which Kuchenbecker and others showed about twenty years ago. The WAM can&rsquo;t play either of those, since its force channels pass little above 40&nbsp;Hz. So the arm stops you, and the wrist, right at the hand, plays the twist of the impact, a 100&nbsp;Hz click that lasts 40&nbsp;ms, and the vibration above 80&nbsp;Hz from the follower&rsquo;s force sensor.</p>
+<p>The cable decides whether those reach the hand, because above its first resonance less and less of a fast torque makes it through. On the AW-2 that resonance is at 39&nbsp;Hz on FE and 66&nbsp;Hz on PS, so a 100&nbsp;Hz click would arrive weakened. On the AW-3 it&rsquo;s near 98&nbsp;Hz on PS, right at the click, and FE and UR had none below 100&nbsp;Hz.</p>
+<p>The light joints help too. A quick torque has to accelerate the joint as well as the hand, and a rigid 25&nbsp;kg&middot;cm&sup2; hand would get 44% of it on this wrist&rsquo;s FE, against 17% on the AW-2&rsquo;s. The motor winding isn&rsquo;t what holds it back. On 48&nbsp;V it can change the torque at the joint about fifty times faster than the steepest wall that held on the bench from the PC. The loop only sends a new torque every 2&nbsp;ms, which is five commands per cycle of the click and two at 250&nbsp;Hz.</p>
+<p>I tapped a table and a steel plate with the follower, with the click and the vibration switched off in turn. On steel the vibration clearly moved the leader&rsquo;s FE joint. On the table there was almost nothing for it to pass on, and the click was the only fast cue, about a tenth as large. I didn&rsquo;t keep track of whether I could feel either one, so that still needs a proper test.</p>
+
+<h2>On the two-arm setup</h2>
+<p>The AW-3 is now the wrist on our teleoperation leader in Edmonton. The two arms run a controller I built up from our lab&rsquo;s <a href="https://arxiv.org/abs/2607.01201">sensorless four-channel method</a>. I added a force sensor at the follower&rsquo;s gripper, force channels for the wrist, contact handling, friction compensation, a model of the arm&rsquo;s cable drives, and the software that keeps the two 500&nbsp;Hz loops in step. In 373 sharp contacts the leader&rsquo;s torque command peaked a median of 3.3&nbsp;ms after the force at the gripper did. The code is <a href="https://github.com/JustinValentine/wam-cable-teleop">on GitHub</a>.</p>
+<figure>
+  <a href="../../images/alberta-wrist/angles-used.png"><img src="../../images/alberta-wrist/angles-used.png" alt="Three histograms of leader wrist angle in teleoperation. PS spreads mostly from minus 25 to plus 87 degrees, FE from minus 80 to plus 30, and UR piles up at its upper end near 24 degrees" width="1800" height="1175" loading="lazy"></a>
+  <figcaption>Where my wrist was during teleoperation: 27.7 hours on PS and FE, and the 22.1 hours in which UR was in use. The dashed lines are the furthest each joint went.</figcaption>
+</figure>
+<p>I&rsquo;ve recorded 27.7 hours with the arms linked. PS and FE both got used right out to the ends of their travel, so the 15&deg; I&rsquo;m missing on PS isn&rsquo;t only a number in a table. UR is where the mapping shows. It spent 21% of its time within 3&deg; of one end, because it has to cover so much roll on the follower. The follower&rsquo;s last joint also turns about a different axis than my UR does, so the torque I copy back from it doesn&rsquo;t mean much to my hand. A follower with a roll&ndash;pitch&ndash;yaw wrist wouldn&rsquo;t have either problem.</p>
+<p>FE could also ring in a rigid grasp. In one test, with the follower holding a clamped pipe, it swung at 12 to 18&nbsp;Hz nine times. Keeping at least 0.5&nbsp;N&middot;m&middot;s/rad of damping on FE while the gripper is in contact stopped that, and it didn&rsquo;t ring again in 26 seconds of the same kind of contact.</p>
+
+<h2>At IROS</h2>
 <p>At the end of September the wrist went to Barrett&rsquo;s booth at IROS 2026 in Pittsburgh, running a <a href="../haptic-lightsaber/index.html">lightsaber game</a> I made for it.</p>
 <figure>
   <img src="../../images/alberta-wrist/iros-booth.jpg" alt="A trade show booth under a Barrett Drive Systems banner, with two white WAM arms on tripods, a large screen, and a table with a Barrett tablecloth; a person sits with an arm in the left WAM" width="1400" height="1050" loading="lazy">
@@ -266,21 +266,19 @@ image: images/wrist-front.jpg
   </video>
   <figcaption>September 30. Me playing the lightsaber game at the booth. The wrist&rsquo;s handle is the hilt.</figcaption>
 </figure>
-<p>Since November it&rsquo;s been the wrist on our teleoperation leader in Edmonton. I used PS and FE right out to the ends of their travel, so the 15&deg; I&rsquo;m missing on PS isn&rsquo;t only a number in a table.</p>
 
 <h2>What&rsquo;s left</h2>
-<p>The mechanism did most of what I asked of it. FE and UR are light and smooth, the cable and the windings look fast enough to pass a contact along (the 500&nbsp;Hz loop runs out first), and what limits a wall is the delay of the loop and the friction of the joint. There&rsquo;s still a fair bit I can&rsquo;t claim:</p>
+<p>There&rsquo;s still a fair bit I can&rsquo;t claim.</p>
 <ul>
   <li>No torque has been checked against a known load at the handle.</li>
-  <li>Nobody was holding the handle in the wall tests. A hand should help, but I haven&rsquo;t measured by how much.</li>
-  <li>The click and the vibration need to be tested on their own.</li>
+  <li>Nobody was holding the handle in the wall tests, and I tested one unit of each wrist. A hand should help, but I haven&rsquo;t measured by how much.</li>
   <li>PS&rsquo;s continuous rating is doubtful. In a six-minute run at about two thirds of it, the drive&rsquo;s board went from 34 to 76&nbsp;&deg;C and was still climbing.</li>
-  <li>Every recorded experiment so far has had one operator, me. Whether the wrist helps somebody do a task better needs a user study.</li>
+  <li>The recorded teleoperation had one operator, me, and I never ran the same task with the wrist&rsquo;s feedback on and off. Whether it helps somebody do a task better needs a user study.</li>
 </ul>
 
 <h2>Other work at Barrett</h2>
-<p>At Barrett I also wrote Python interfaces for their motor controllers, set up automated motor tests on a dynamometer, and worked on moving the WAM over to standard CANopen, from the control library down to the safety board&rsquo;s firmware. There&rsquo;s more about <a href="https://www.linkedin.com/feed/update/urn:li:activity:7503904034324365312/">the four months there</a> and <a href="https://www.linkedin.com/feed/update/urn:li:activity:7511937046878433280/">the lightsaber duels</a> on LinkedIn. The teleoperation controller the wrist plugs into started from our lab&rsquo;s <a href="https://arxiv.org/abs/2607.01201">sensorless four-channel paper</a>.</p>
+<p>At Barrett I also wrote Python interfaces for their motor controllers, set up automated motor tests on a dynamometer, and worked on moving the WAM over to standard CANopen, from the control library down to the safety board&rsquo;s firmware. There&rsquo;s more about <a href="https://www.linkedin.com/feed/update/urn:li:activity:7503904034324365312/">the four months there</a> and <a href="https://www.linkedin.com/feed/update/urn:li:activity:7511937046878433280/">the lightsaber duels</a> on LinkedIn.</p>
 <figure>
   <img src="../../images/wrist-lab.jpg" alt="The aluminum wrist on an optical table in the lab, with a knurled black handle at the top, two sectors and a spoked pulley in the middle, and a blue Puck on a motor module at the side" width="1600" height="1000" loading="lazy">
-  <figcaption>October 19, 2026. One of the finished wrists on the bench at the University of Alberta.</figcaption>
+  <figcaption>One of the finished wrists on the bench at the University of Alberta.</figcaption>
 </figure>

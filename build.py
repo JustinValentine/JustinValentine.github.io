@@ -54,7 +54,7 @@ TOPICS = [
 TOPIC_NAMES = dict(TOPICS)
 SERIES = {"haptic-wrist": {
     "title": "Finding a haptic wrist design",
-    "intro": "Before I leave for Barrett, I&rsquo;m trying to settle on a wrist design for our WAM teleoperation setup, so I build and test one idea after another. These are the designs in the order I try them.",
+    "intro": "The haptic wrists I&rsquo;ve built for our WAM teleoperation setup, in the order I tried them. Each one picks up something the one before it got wrong or left out, and the last two, the AW-2 and the AW-3, are the ones in my thesis.",
 }}
 # Comments with giscus (GitHub Discussions). Turned on once category_id is filled in.
 GISCUS = {

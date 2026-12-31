@@ -12,11 +12,11 @@ image: images/spm/spm-assembled.jpg
   <figcaption>December 8, 2023. The finished mechanism.</figcaption>
 </figure>
 
-<p>In my search for a haptic wrist design, I&rsquo;m trying a spherical parallel mechanism. The idea came from the Agile Eye, a camera-pointing mechanism from Cl&eacute;ment Gosselin&rsquo;s lab at Universit&eacute; Laval, and from Skyentific&rsquo;s video of a stepper-driven version, <a href="https://www.youtube.com/watch?v=0sKqc5IwQQQ">Now it works! Spherical Parallel Joint</a>.</p>
+<p>I needed a wrist for the end of our leader WAM, the arm the operator moves to drive a second one. It has to turn with the operator&rsquo;s own wrist and push back when the second arm touches something. The first design I tried was a spherical parallel mechanism. The idea came from the Agile Eye, a camera-pointing mechanism from Cl&eacute;ment Gosselin&rsquo;s lab at Universit&eacute; Laval, and from Skyentific&rsquo;s video of a stepper-driven version, <a href="https://www.youtube.com/watch?v=0sKqc5IwQQQ">Now it works! Spherical Parallel Joint</a>.</p>
 
 <h2>How it moves</h2>
 <p>Three motors sit on the base with their axes meeting at one point. Each swings a curved link, and a second curved link joins it to the moving platform. All nine joint axes pass through the same centre, so the platform can only rotate about that point, like a motorized ball joint.</p>
-<p>That&rsquo;s what makes it interesting for haptics. Whoever holds the handle feels whatever mass the device moves, and here the motors stay bolted to the base; only the links and the platform move.</p>
+<p>That&rsquo;s what makes it interesting for haptics. Whoever holds the handle feels whatever mass the device moves, and here the motors stay bolted to the base; only the links and the platform move. The centre is also where the operator&rsquo;s wrist can go, so nothing has to slide along the forearm when the hand turns.</p>
 
 <h2>The kinematics</h2>
 <p>Label each leg \(i = 1, 2, 3\) with three unit vectors through the centre: \(\mathbf{u}_i\) along the motor axis, \(\mathbf{w}_i\) along the middle joint, and \(\mathbf{v}_i\) along the joint on the platform. The first link fixes the angle \(\alpha_1\) between \(\mathbf{u}_i\) and \(\mathbf{w}_i\), and the second fixes the angle \(\alpha_2\) between \(\mathbf{w}_i\) and \(\mathbf{v}_i\). The Agile Eye uses \(\alpha_1 = \alpha_2 = 90^\circ\), with the three motor axes perpendicular to each other and the three platform axes perpendicular to each other.</p>
@@ -43,7 +43,7 @@ image: images/spm/spm-assembled.jpg
 <h2>Away from the home pose</h2>
 <p>The isotropy only holds at that one pose. Elsewhere I needed the inverse kinematics, which for this geometry has a closed form. Writing the middle axis as \(\mathbf{w}_i(\theta_i) = \cos\theta_i\,\mathbf{w}_{i,0} + \sin\theta_i\,(\mathbf{u}_i \times \mathbf{w}_{i,0})\), where \(\mathbf{w}_{i,0}\) is its home direction, and requiring \(\mathbf{w}_i \cdot \mathbf{v}_i = 0\) gives</p>
 \[ \tan\theta_i = -\frac{\mathbf{w}_{i,0}\cdot\mathbf{v}_i}{(\mathbf{u}_i \times \mathbf{w}_{i,0})\cdot\mathbf{v}_i}, \]
-<p>with two solutions per leg, \(\theta_i\) and \(\theta_i + \pi\). That gives \(J\) at any orientation, and the ratio of its smallest to largest singular value falls away from 1 as the platform tilts or twists off home.</p>
+<p>with two solutions per leg, \(\theta_i\) and \(\theta_i + \pi\). That gives \(J\) at any orientation, and the ratio of its smallest to largest singular value falls away from 1 as the platform tilts or twists off home. A human wrist flexes and extends by about 80&deg; each way, which is past the end of the plot below, so most of the isotropy is gone well before the hand reaches its limits.</p>
 
 <figure>
   <img src="../../images/spm/spm-isotropy.png" alt="Plot of the inverse condition number of the Jacobian against rotation from the home pose. It falls from 1 at zero to about 0.6 at 30 degrees and 0.3 to 0.4 at 60 degrees" width="1280" height="680" loading="lazy">
@@ -57,7 +57,7 @@ image: images/spm/spm-assembled.jpg
   <figcaption>July 5, 2023. The passive version, on YouTube.</figcaption>
 </figure>
 
-<p>Since October 2023 I&rsquo;ve been building the motorized version: a plywood base, white plastic arcs, and three flat brushless motors, each with a controller board on its back.</p>
+<p>I built the motorized version between October 2023 and January 2024. It has a plywood base, white plastic arcs and three flat brushless motors, each with a controller board on its back.</p>
 
 <div class="pair portrait">
   <figure>
@@ -78,9 +78,6 @@ image: images/spm/spm-assembled.jpg
   </figure>
 </div>
 
-<h2>Update, January 2024</h2>
-<p>Work on the motorized version ran into January 2024.</p>
-
 <figure class="tall">
   <video controls muted loop playsinline preload="none" poster="../../images/spm/spm-moving.jpg" width="720" height="1280">
     <source src="../../images/spm/spm-moving.mp4" type="video/mp4">
@@ -88,5 +85,5 @@ image: images/spm/spm-assembled.jpg
   <figcaption>January 12, 2024. Moving the platform by hand.</figcaption>
 </figure>
 
-<h2>Update, 2024: what came next</h2>
-<p>The next design went much simpler: a <a href="../direct-drive-gimbal-wrist/index.html">direct-drive gimbal</a> that mounts straight on the WAM leader arm, which I used to work out how the wrist should attach to the operator&rsquo;s arm. In the end I settled on cable drives.</p>
+<h2>What came next</h2>
+<p>The next design went much simpler: a <a href="../direct-drive-gimbal-wrist/index.html">direct-drive gimbal</a> that mounts straight on the WAM leader arm, which I used to work out how the wrist should attach to the operator&rsquo;s arm. Like this one, every wrist I&rsquo;ve strapped to a forearm since has its axes crossing at one point near the operator&rsquo;s wrist. In the end I settled on cable drives, and the last two in the series, the <a href="../wham-wrist/index.html">AW-2</a> (the WHAM wrist) and the <a href="../haptic-wrist-barrett/index.html">AW-3</a> (the Alberta wrist), are the ones in my thesis.</p>

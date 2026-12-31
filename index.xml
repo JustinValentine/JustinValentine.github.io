@@ -38,7 +38,7 @@
       <link>https://justinvalentine.ca/posts/wrist-test-suite/</link>
       <guid>https://justinvalentine.ca/posts/wrist-test-suite/</guid>
       <pubDate>Mon, 19 Oct 2026 12:00:00 +0000</pubDate>
-      <description>I put all three joints of the final haptic wrist through bench tests for friction, inertia, bandwidth, large-signal tracking, Z-width and virtual walls, then compared it with the WHAM prototype.</description>
+      <description>Bench tests of the two haptic wrists I built, five joints in all. How much friction and inertia they add to a movement, how stiff a spring and a virtual wall they can render, and how loop delay and friction set that limit.</description>
     </item>
     <item>
       <title>Sisyphus, a bike trainer app for the Mac</title>
@@ -66,7 +66,7 @@
       <link>https://justinvalentine.ca/posts/haptic-wrist-barrett/</link>
       <guid>https://justinvalentine.ca/posts/haptic-wrist-barrett/</guid>
       <pubDate>Wed, 30 Sep 2026 12:00:00 +0000</pubDate>
-      <description>The last haptic wrist in the series, designed at Barrett Technology in 2026. What I wanted from it, how the cable drives and motors were chosen to get there, how it plays the fast part of a contact, and what it measured on the bench.</description>
+      <description>A three-axis force-feedback wrist for the WAM arm that I designed at Barrett Technology in 2026, from the requirements and the cable differential to the production drawings, and what it measured on the bench and on the arm.</description>
     </item>
     <item>
       <title>A Variable-Pitch Hopper</title>
@@ -87,7 +87,7 @@
       <link>https://justinvalentine.ca/posts/wham-wrist/</link>
       <guid>https://justinvalentine.ca/posts/wham-wrist/</guid>
       <pubDate>Tue, 07 Apr 2026 12:00:00 +0000</pubDate>
-      <description>My biggest machining project so far: a two-joint, cable-driven haptic wrist for the WAM leader, with a thumb joystick for the follower&amp;rsquo;s last joint.</description>
+      <description>My biggest machining project so far: a cable-driven haptic wrist with two driven axes and a thumb stick. Why it is laid out the way it is, how I machined and wired it, and what it measured on the bench.</description>
     </item>
     <item>
       <title>A direct-drive end-effector wrist</title>

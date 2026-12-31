@@ -13,8 +13,8 @@ thumb_fit: contain
   <figcaption>The wrist on an optical table in the lab.</figcaption>
 </figure>
 
-<p>This wrist goes on the end of a Barrett WAM. The operator straps their forearm into its cuff and holds the handle, and the WAM and wrist together lead a second WAM. After the end-effector wrist, it went back to a forearm cuff, now with cable drives on every joint.</p>
-<p>It has four joints. Three follow the human wrist: pronation&ndash;supination (PS), flexion&ndash;extension (FE) and radial&ndash;ulnar deviation (RU). The fourth, which I call ATT for active attachment, sits between the wrist and its mount and turns the whole thing, cuff included.</p>
+<p>This wrist goes on the end of a Barrett WAM. The operator straps their forearm into its cuff and holds the handle, and the WAM and wrist together lead a second WAM. The <a href="../end-effector-wrist/index.html">end-effector wrist</a> before it left the forearm free, and the operator often had to help position the WAM with their other arm. This one goes back to a forearm cuff, now with cable drives on every joint.</p>
+<p>It has four joints. Three follow the human wrist: pronation&ndash;supination (PS), flexion&ndash;extension (FE) and ulnar&ndash;radial deviation (UR). The fourth, which I call ATT for active attachment, sits between the wrist and its mount and turns the whole thing, cuff included.</p>
 
 <figure class="tall">
   <video controls muted loop playsinline preload="none" poster="../../images/coaxial-semi-differential-wrist/free-motion.jpg" width="540" height="960">
@@ -24,12 +24,18 @@ thumb_fit: contain
 </figure>
 
 <h2>How the cables run</h2>
-<figure>
-  <a href="../../images/coaxial-semi-differential-wrist/transmission.jpg"><img src="../../images/coaxial-semi-differential-wrist/transmission.jpg" alt="Three CAD views of the wrist with the drives coloured: PS stages in blue, FE stages in green, the radial-ulnar stages in red and the ATT stage in orange" width="1600" height="585" loading="lazy"></a>
-  <figcaption>The four drives. PS is blue, FE green, RU red (labelled UR here) and ATT orange.</figcaption>
-</figure>
-<p>The PS and FE motors both sit at the bottom of the wrist. Each drives a small first stage into a large ring centred on the PS axis, with the PS ring stacked on the FE ring and the forearm passing up through both, so the PS axis runs along the forearm.</p>
-<p>PS ends there, at 34.3:1 overall. FE has two more stages: stage 3 is an arc that carries the drive up the side of the gimbal, and stage 4 sits on the FE axis, for 12.3:1 overall. RU has its own motor and two stages at 7.6:1. A quasi-direct-drive motor turns the ATT joint through a large pulley on the mount. PS and FE use T-Motor GB54-2 gimbal motors, RU a CubeMars GL60, and all of them run on mjbots moteus controllers.</p>
+<div class="pair natural">
+  <figure>
+    <a href="../../images/coaxial-semi-differential-wrist/render-axes.jpg"><img src="../../images/coaxial-semi-differential-wrist/render-axes.jpg" alt="Render of the wrist with its parts coloured by drive. A blue ring sits on an orange ring, a green handle stands above them, and a purple bracket holds both rings to a grey mount. The PS, FE and UR axes cross at one point above the rings and the ATT axis passes below them" width="1200" height="1500" loading="lazy"></a>
+    <figcaption>Each part has the colour of the joint that drives it. PS is blue, FE orange, UR green and ATT purple.</figcaption>
+  </figure>
+  <figure>
+    <a href="../../images/coaxial-semi-differential-wrist/render-fe-drive.jpg"><img src="../../images/coaxial-semi-differential-wrist/render-fe-drive.jpg" alt="The same wrist from the other side with its outer side plate removed. Numbers mark three FE stages: 2 on the lower orange ring, 3 on an orange sector standing on the upper ring, and 4 on a small pulley on the FE axis" width="1200" height="1500" loading="lazy"></a>
+    <figcaption>The other side, without its outer plate. The numbers are the FE drive&rsquo;s stages. Stage 1 is the orange drum above the FE motor in the first picture.</figcaption>
+  </figure>
+</div>
+<p>The PS and FE motors both sit at the bottom of the wrist. Each drives a small first stage into a large ring centred on the PS axis, with the PS ring stacked on the FE ring and the forearm passing up through both, so the PS axis runs along the forearm. PS, FE and UR all cross at one point, 86&nbsp;mm below the middle of the grip, where the operator&rsquo;s wrist sits.</p>
+<p>PS ends there, at 34.3:1 overall. FE has two more stages: stage 3 is a sector that carries the drive up the side of the gimbal, and stage 4 sits on the FE axis, for 12.3:1 overall. UR has its own motor and two stages at 7.6:1. A quasi-direct-drive motor turns the ATT joint through a large pulley on the mount. PS and FE use T-Motor GB54-2 gimbal motors, UR a CubeMars GL60, and all of them run on mjbots moteus controllers.</p>
 
 <div class="pair portrait">
   <figure>
@@ -51,7 +57,7 @@ thumb_fit: contain
 </div>
 
 <h2>Driving each motor</h2>
-<p>In each clip, one motor drives the wrist on its own. Motors 1, 2 and 3 are PS, FE and RU.</p>
+<p>In each clip, one motor drives the wrist on its own. Motors 1, 2 and 3 are PS, FE and UR.</p>
 <div class="pair portrait">
   <figure>
     <video autoplay muted loop playsinline width="720" height="960">
@@ -75,39 +81,39 @@ thumb_fit: contain
     <video autoplay muted loop playsinline width="720" height="960">
       <source src="../../images/coaxial-semi-differential-wrist/drive-m3.mp4" type="video/mp4">
     </video>
-    <figcaption>Motor 3 (RU).</figcaption>
+    <figcaption>Motor 3 (UR).</figcaption>
   </figure>
 </div>
 
 <h2>Torque at each joint</h2>
 <p>The transmission maps the three wrist motor torques to joint torques:</p>
-\[ \begin{bmatrix} \tau_{\text{PS}} \\ \tau_{\text{FE}} \\ \tau_{\text{RU}} \end{bmatrix} = \begin{bmatrix} 34.3 & 0 & 0 \\ 12.3 & 12.3 & 0 \\ -44 & -44 & 7.6 \end{bmatrix} \begin{bmatrix} \tau_{m1} \\ \tau_{m2} \\ \tau_{m3} \end{bmatrix} \]
+\[ \begin{bmatrix} \tau_{\text{PS}} \\ \tau_{\text{FE}} \\ \tau_{\text{UR}} \end{bmatrix} = \begin{bmatrix} 34.3 & 0 & 0 \\ 12.3 & 12.3 & 0 \\ -44 & -44 & 7.6 \end{bmatrix} \begin{bmatrix} \tau_{m1} \\ \tau_{m2} \\ \tau_{m3} \end{bmatrix} \]
 <p>PS only sees motor 1. FE sees the sum of motors 1 and 2, so any torque motor 1 puts on PS also lands on FE, and motor 2 has to cancel it if FE is supposed to stay still.</p>
 <p>Measuring the motors myself, I got 0.45&nbsp;N&middot;m continuous and 0.60&nbsp;N&middot;m peak from each GB54-2, and 0.60&nbsp;N&middot;m continuous and 1.75&nbsp;N&middot;m peak from the GL60. Pushing the peak values through the matrix, one joint at a time:</p>
-\[ \begin{aligned} \tau_{\text{PS}} &= 34.3 \times 0.60 = 20.6\ \mathrm{N{\cdot}m} \\ \tau_{\text{FE}} &= 12.3 \times (0.60 + 0.60) = 14.8\ \mathrm{N{\cdot}m} \\ \tau_{\text{RU}} &= 7.6 \times 1.75 = 13.3\ \mathrm{N{\cdot}m} \end{aligned} \]
-<p>The RU figure counts motor 3 alone.</p>
-<p>The bottom row is the problem. Each newton-metre from motor 1 or motor 2 puts 44&nbsp;N&middot;m on RU with the opposite sign, almost six times what motor 3 gets through its own 7.6:1 drive. With motor 3 at its 1.75&nbsp;N&middot;m peak, motors 1 and 2 cancel all of it once</p>
+\[ \begin{aligned} \tau_{\text{PS}} &= 34.3 \times 0.60 = 20.6\ \mathrm{N{\cdot}m} \\ \tau_{\text{FE}} &= 12.3 \times (0.60 + 0.60) = 14.8\ \mathrm{N{\cdot}m} \\ \tau_{\text{UR}} &= 7.6 \times 1.75 = 13.3\ \mathrm{N{\cdot}m} \end{aligned} \]
+<p>The UR figure counts motor 3 alone.</p>
+<p>The bottom row is the problem. Each newton-metre from motor 1 or motor 2 puts 44&nbsp;N&middot;m on UR with the opposite sign, almost six times what motor 3 gets through its own 7.6:1 drive. With motor 3 at its 1.75&nbsp;N&middot;m peak, motors 1 and 2 cancel all of it once</p>
 \[ |\tau_{m1} + \tau_{m2}| = \frac{7.6 \times 1.75}{44} \approx 0.30\ \mathrm{N{\cdot}m}, \]
 <p>which is half the peak of one GB54-2.</p>
 
 <figure>
-  <a href="../../images/coaxial-semi-differential-wrist/ru-torque-map.png"><img src="../../images/coaxial-semi-differential-wrist/ru-torque-map.png" alt="Contour map of RU torque against motor 1 and motor 2 torque from minus 0.6 to 0.6 newton-metres. A diagonal coloured band runs from top left to bottom right, with dark grey regions on either side" width="1122" height="720" loading="lazy"></a>
-  <figcaption>Joint 3 is RU, with motor 3 at its peak. Inside the coloured band, motor 3 can still hold RU against motors 1 and 2; in the dark grey regions, they overpower it. The yellow line is \(\tau_{m1} = -\tau_{m2}\), where their effect on RU cancels.</figcaption>
+  <a href="../../images/coaxial-semi-differential-wrist/ur-torque.png"><img src="../../images/coaxial-semi-differential-wrist/ur-torque.png" alt="Graph of the torque that motors 1 and 2 put on UR against the sum of their torques. The line falls from 53 to minus 53 newton-metres and stays inside a grey band of plus or minus 13.3 only while the sum is within 0.3 newton-metres of zero" width="1800" height="1170" loading="lazy"></a>
+  <figcaption>Calculated from the matrix. Motor 3 at its peak can hold UR only inside the grey band. Past a combined 0.30&nbsp;N&middot;m, motors 1 and 2 overpower it.</figcaption>
 </figure>
 
 <table class="specs">
   <tr><th>Mass</th><td>4.9&nbsp;kg</td></tr>
-  <tr><th>Range</th><td>ATT &plusmn;90&deg;, PS &plusmn;90&deg;, FE &plusmn;90&deg;, RU &minus;45&deg; to +55&deg;</td></tr>
-  <tr><th>Peak torque</th><td>ATT 80, PS 20.6, FE 14.8, RU 13.3&nbsp;N&middot;m (estimated, under 1&nbsp;s)</td></tr>
-  <tr><th>Continuous torque</th><td>ATT 16.5, PS 15.4, FE 11.1, RU 4.56&nbsp;N&middot;m (estimated)</td></tr>
-  <tr><th>Reductions</th><td>PS 34.3:1, FE 12.3:1, RU 7.6:1</td></tr>
+  <tr><th>Range</th><td>ATT &plusmn;90&deg;, PS &plusmn;90&deg;, FE &plusmn;90&deg;, UR &minus;45&deg; to +55&deg;</td></tr>
+  <tr><th>Peak torque</th><td>ATT 80, PS 20.6, FE 14.8, UR 13.3&nbsp;N&middot;m (estimated, under 1&nbsp;s)</td></tr>
+  <tr><th>Continuous torque</th><td>ATT 16.5, PS 15.4, FE 11.1, UR 4.56&nbsp;N&middot;m (estimated)</td></tr>
+  <tr><th>Reductions</th><td>PS 34.3:1, FE 12.3:1, UR 7.6:1</td></tr>
   <tr><th>PS and FE motors</th><td><a href="https://store.tmotor.com/product/gb54-2-gimbal-type.html">T-Motor GB54-2</a>: K<sub>v</sub> &asymp; 26&nbsp;rpm/V, K<sub>t</sub> &asymp; 0.367&nbsp;N&middot;m/A, about 15&nbsp;&Omega; phase resistance</td></tr>
-  <tr><th>RU motor</th><td><a href="https://www.cubemars.com/product/gl60-kv25-gimbal-motor.html">CubeMars GL60</a>: K<sub>v</sub> &asymp; 21.5&nbsp;rpm/V, K<sub>t</sub> &asymp; 0.45&nbsp;N&middot;m/A, about 5.5&nbsp;&Omega;</td></tr>
+  <tr><th>UR motor</th><td><a href="https://www.cubemars.com/product/gl60-kv25-gimbal-motor.html">CubeMars GL60</a>: K<sub>v</sub> &asymp; 21.5&nbsp;rpm/V, K<sub>t</sub> &asymp; 0.45&nbsp;N&middot;m/A, about 5.5&nbsp;&Omega;</td></tr>
   <tr><th>ATT motor</th><td>Quasi-direct drive</td></tr>
   <tr><th>Controllers</th><td>mjbots moteus</td></tr>
 </table>
 
-<p>The range covers a typical human wrist: PS &plusmn;85&deg;, FE &plusmn;80&deg; and RU &minus;25&deg; to +50&deg;, from <a href="https://doi.org/10.3390/machines11040458">Pitzalis et al.</a> The WAM&rsquo;s own wrist (joints 5 to 7) turns &plusmn;172&deg;, &plusmn;90&deg; and &plusmn;172&deg;, with peak torques of 34.6, 34.6 and 9.16&nbsp;N&middot;m and continuous torques of 6.75, 6.75 and 1.36&nbsp;N&middot;m.</p>
+<p>The range covers a typical human wrist: PS &plusmn;85&deg;, FE &plusmn;80&deg; and UR &minus;25&deg; to +50&deg;, from <a href="https://doi.org/10.3390/machines11040458">Pitzalis et al.</a> The WAM&rsquo;s own wrist (joints 5 to 7) turns &plusmn;172&deg;, &plusmn;90&deg; and &plusmn;172&deg;, with peak torques of 34.6, 34.6 and 9.16&nbsp;N&middot;m and continuous torques of 6.75, 6.75 and 1.36&nbsp;N&middot;m.</p>
 
 <h2>Why the ATT joint is there</h2>
 <p>A human wrist covers a small part of what the WAM&rsquo;s wrist can do. Mapping both in yaw, pitch and roll, the leader reaches 20.3% of the WAM wrist&rsquo;s orientations without the ATT joint and 43.3% with it.</p>
@@ -137,12 +143,13 @@ thumb_fit: contain
 <ul>
   <li><strong>Cable sliding off stage 1 on PS and FE.</strong> The cable could slide off the ends of the pulley. I gave those stages a larger range so the mechanism never moves out to the ends, and added dowel pins about 0.5% of a revolution in from each end to keep the cable aligned and stop it slipping, as the WAM&rsquo;s wrist does.</li>
   <li><strong>Tensioning FE stage 4.</strong> There&rsquo;s very little room there, so the tensioner had little travel, and under higher tension the crimps got ripped off in use. Laser-cut parts, e-clips and wrapping the cable made it more reliable and gave it more travel, and I switched to a loop and a double wrap, like joint 1 of the WAM.</li>
-  <li><strong>Bolts backing out of the RU stage 1 pulley.</strong> I didn&rsquo;t have the right hardware for the first build, so I used Loctite as a stopgap. It didn&rsquo;t hold, and I ended up replacing it with an aluminum bolt.</li>
+  <li><strong>Bolts backing out of the UR stage 1 pulley.</strong> I didn&rsquo;t have the right hardware for the first build, so I used Loctite as a stopgap. It didn&rsquo;t hold, and I ended up replacing it with an aluminum bolt.</li>
   <li><strong>Motor controller mounts on PS and FE.</strong> The controllers sat outside the encoder&rsquo;s working magnet gap (1.5 to 2.5&nbsp;mm, with 2&nbsp;mm best), and the mount wasn&rsquo;t very stable. Both made the position reading noisier and less accurate, which hurt the field-oriented control. A thicker, stiffer mount fixed both and put the gap at 2&nbsp;mm.</li>
-  <li><strong>Cable creep on RU stage 2.</strong> That cable is about 1&nbsp;m long and stretched at least 10&nbsp;mm with use, about 1%, which the small tensioner couldn&rsquo;t take up until I gave it more travel.</li>
+  <li><strong>Cable creep on UR stage 2.</strong> That cable is about 1&nbsp;m long and stretched at least 10&nbsp;mm with use, about 1%, which the small tensioner couldn&rsquo;t take up until I gave it more travel.</li>
 </ul>
 
 <p>Other problems come from the kinematics themselves. Moving FE tends to move PS as well, so the handle doesn&rsquo;t always go where the user is pushing it. That coupling also lets the motors fight each other: when you backdrive the wrist, you have to hold a counter-torque to stop motion you didn&rsquo;t ask for. FE stage 4 also has an &ldquo;increaser&rdquo; in it that doesn&rsquo;t make sense in a device like this, and getting rid of it means rearranging some of the parts.</p>
+<p>The PS ratio also costs something in free motion. A reduction of \(N\) multiplies the motor&rsquo;s friction by \(N\) and its rotor inertia by \(N^2\), so at 34.3:1 the hand feels 34 times the motor&rsquo;s friction and almost 1,200 times its inertia. The wrists I built after this one stay under 10:1.</p>
 
 <h2>Control</h2>
 <p>At first we had a non-zero kd in the moteus drives&rsquo; own PID loop, so each drive applied a hidden inner derivative term, &minus;kd&middot;&omega;, on top of our outer PD controllers, even in torque mode. I think the extra term amplified velocity noise and made the system unstable. Setting kd to 0 got rid of it.</p>
@@ -161,11 +168,9 @@ thumb_fit: contain
 </figure>
 
 <p>Range is still the biggest limit, and without your fingers most tasks are awkward. The ATT joint&rsquo;s extra range does make tabletop tasks possible with the elbow down, which the three-joint wrists can&rsquo;t do, but more range on the leader would make it much more usable.</p>
-<p>I&rsquo;m also not sure force feedback on all three anatomical joints helps. It feels a bit awkward, and PS motion often makes the arm slip in the cuff, which throws the user out of line with the WAM. For most tasks, feedback on PS seems less important than on FE and RU, so a later version could drop it there.</p>
+<p>I&rsquo;m also not sure force feedback on all three anatomical joints helps. It feels a bit awkward, and PS motion often makes the arm slip in the cuff, which throws the user out of line with the WAM. For most tasks, feedback on PS seems less important than on FE and UR, so a later version could drop it there.</p>
 <p>The elbow is the other open problem. Ideally the plane through my upper arm and forearm matches the plane through the WAM&rsquo;s. That&rsquo;s easy to keep in gravity mode, but in teleoperation the WAM&rsquo;s higher apparent impedance damps the motion and keeping the two planes together gets much harder. I ended up adjusting the elbow with my other arm or moving my body to compensate.</p>
 
-<h2>Update, November 2025</h2>
-<p>The <a href="../end-effector-wrist/index.html">end-effector wrist</a> that came before this one now has its own post.</p>
-
-<h2>Update, April 2026</h2>
-<p>The <a href="../wham-wrist/index.html">WHAM wrist</a> took a different approach to the same problems: just two haptic joints, PS and FE, with far more PS range than this one, a thumb joystick for the follower&rsquo;s last joint, and a passive joint at the forearm so the operator&rsquo;s elbow doesn&rsquo;t have to line up with the WAM&rsquo;s.</p>
+<h2>What came next</h2>
+<p>The <a href="../wham-wrist/index.html">AW-2</a>, which I called the WHAM wrist while I was building it, starts from the problems here. PS and FE each get their own motor and an independent cable drive, so they can&rsquo;t fight each other, and PS turns through 340&deg; instead of 180&deg;. The ATT motor becomes a passive pivot at the forearm, since its main job was to take up the misalignment between my arm and the WAM&rsquo;s. A thumb joystick takes over the follower&rsquo;s last joint, so there&rsquo;s no UR drive at all.</p>
+<p>UR came back on the <a href="../haptic-wrist-barrett/index.html">AW-3</a>, the Alberta wrist, where two motors share FE and UR through a cable differential.</p>

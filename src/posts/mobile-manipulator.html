@@ -18,7 +18,7 @@ image: images/mobile-manipulator.jpg
 <p>The team, in the Computer Vision and Robotics Group at the University of Alberta, was Dylan Miller, Faezeh Haghverd, Jakub Piwowarczyk, Mark Fiala, Martin Jagersand and me. My part was the mobile base, the sensors and ROS.</p>
 
 <h2>Haptic teleoperation</h2>
-<p>On the operator side, a 4&#8209;DOF WAM carries our 3&#8209;DOF cable-driven wrist exoskeleton, matching the robot arm&rsquo;s seven joints one for one. The wrist is light and runs on low-cost BLDC motor controllers. Because it&rsquo;s cable driven, joint torque is a linear function of motor output, so the force the operator feels is scaled correctly.</p>
+<p>On the operator side, a 4&#8209;DOF WAM carries our 3&#8209;DOF cable-driven wrist exoskeleton, matching the robot arm&rsquo;s seven joints one for one. The wrist is light and runs on low-cost BLDC motor controllers. Because it&rsquo;s cable driven, the motor current is a usable estimate of the joint torque, so it can push back on the operator without a force sensor.</p>
 <p>The two arms are coupled joint to joint: each joint runs a PD position loop with its twin on the other arm as the setpoint, so when the robot pushes on something, the operator&rsquo;s arm pushes back. Either arm can lead. How stiff that coupling can get while staying stable depends on the communication latency between the two arms.</p>
 
 <figure class="tall">
@@ -99,7 +99,7 @@ image: images/mobile-manipulator.jpg
   <figcaption>May 21, 2024. Testing the robot&rsquo;s long-range Wi&#8209;Fi outside.</figcaption>
 </figure>
 
-<h2>Update, May 2024</h2>
+<h2>May 2024: leader and robot together</h2>
 <p>We set up the leader arm and the robot in a conference room.</p>
 
 <figure class="tall">
@@ -107,7 +107,7 @@ image: images/mobile-manipulator.jpg
     <figcaption>May 30, 2024. The leader WAM and wrist on its stand (left) and the robot (right) in a conference room.</figcaption>
   </figure>
 
-<h2>Update, July 2024: a broken stream</h2>
+<h2>July 2024: a broken stream</h2>
 <p>The picture didn&rsquo;t always hold together. These two photos of the operator&rsquo;s screen, both showing the stream labelled &ldquo;In-hand&rdquo;, were taken a minute apart.</p>
 
 <div class="pair">
@@ -121,7 +121,7 @@ image: images/mobile-manipulator.jpg
   </figure>
 </div>
 
-<h2>Update, August 2024: the IDEaS demonstration</h2>
+<h2>August 2024: the IDEaS demonstration</h2>
 <p>We demonstrated the robot to the Department of National Defence. The demonstration, which I helped present, was a search-and-rescue scenario with five tasks: remote tabletop manipulation, zero-tolerance precision manipulation, remote door opening, autonomous room navigation and interactive scene awareness.</p>
 
 <figure>
@@ -131,13 +131,13 @@ image: images/mobile-manipulator.jpg
   <figcaption>August 1, 2024. The door task in our lab. The operator at left moves the leader WAM and wrist, and the robot drives to the door at right and opens it.</figcaption>
 </figure>
 
-<h2>Update, November 2024: the finished robot</h2>
+<h2>November 2024: the finished robot</h2>
 <figure>
   <iframe src="https://www.youtube-nocookie.com/embed/jsmIGJ1boKs" referrerpolicy="strict-origin-when-cross-origin" title="Husky WAM Remote Teleoperation" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
   <figcaption>Husky WAM Remote Teleoperation, on YouTube, posted November 2024. The finished robot opens a door, drives down a hallway with its map on screen, then turns the valve on a pipe that is venting vapour.</figcaption>
 </figure>
 
-<h2>Update, 2024&ndash;2025: RISE posters</h2>
+<h2>2024&ndash;2025: RISE posters</h2>
 <p>I presented the project as first author at the Alberta Robotics &amp; Intelligent Systems Expo (RISE) in 2024, as &ldquo;Teleoperation for Mobile Manipulation in Unstructured Environments&rdquo;, and again at RISE 2025 with the poster &ldquo;Increasing Situational Awareness in Robotic Manipulation: A High-Force Haptic System&rdquo; (<a href="../../files/rise-2025-poster.pdf">PDF</a>).</p>
 
 <figure>

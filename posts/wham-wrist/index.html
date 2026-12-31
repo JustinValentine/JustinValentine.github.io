@@ -4,12 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Building the WHAM wrist | Justin Valentine</title>
-    <meta name="description" content="My biggest machining project so far: a two-joint, cable-driven haptic wrist for the WAM leader, with a thumb joystick for the follower’s last joint.">
+    <meta name="description" content="My biggest machining project so far: a cable-driven haptic wrist with two driven axes and a thumb stick. Why it is laid out the way it is, how I machined and wired it, and what it measured on the bench.">
     <link rel="canonical" href="https://justinvalentine.ca/posts/wham-wrist/">
     <meta property="og:site_name" content="Justin Valentine">
     <meta property="og:type" content="article">
     <meta property="og:title" content="Building the WHAM wrist">
-    <meta property="og:description" content="My biggest machining project so far: a two-joint, cable-driven haptic wrist for the WAM leader, with a thumb joystick for the follower’s last joint.">
+    <meta property="og:description" content="My biggest machining project so far: a cable-driven haptic wrist with two driven axes and a thumb stick. Why it is laid out the way it is, how I machined and wired it, and what it measured on the bench.">
     <meta property="og:url" content="https://justinvalentine.ca/posts/wham-wrist/">
     <meta property="og:image" content="https://justinvalentine.ca/images/wham-wrist/thumb-full.jpg">
     <meta name="twitter:card" content="summary_large_image">
@@ -42,7 +42,7 @@
           <p class="post-meta">April 7, 2026 &middot; <a href="../../topics/haptics/index.html">Haptics</a>, <a href="../../topics/mechanisms/index.html">Mechanisms</a>, <a href="../../topics/machining/index.html">Machining</a>, <a href="../../topics/electronics/index.html">Electronics</a></p>
         </header>
         <aside class="series">
-          <p><strong>Finding a haptic wrist design</strong>, part 5 of 6. Before I leave for Barrett, I&rsquo;m trying to settle on a wrist design for our WAM teleoperation setup, so I build and test one idea after another. These are the designs in the order I try them.</p>
+          <p><strong>Finding a haptic wrist design</strong>, part 5 of 6. The haptic wrists I&rsquo;ve built for our WAM teleoperation setup, in the order I tried them. Each one picks up something the one before it got wrong or left out, and the last two, the AW-2 and the AW-3, are the ones in my thesis.</p>
           <ol>
           <li><a href="../spherical-wrist-agile-eye/index.html">A spherical wrist after the Agile Eye</a></li>
           <li><a href="../direct-drive-gimbal-wrist/index.html">A simple direct-drive gimbal wrist</a></li>
@@ -54,25 +54,56 @@
         </aside>
         <div class="post-content">
 <figure>
-  <img src="../../images/wham-wrist/worn.jpg" alt="A man in a green cap and dark T-shirt with his forearm through an aluminum wrist on the end of a grey WAM arm, holding a black handle, in front of a black curtain" width="1400" height="788">
+  <a href="../../images/wham-wrist/wrist-front.jpg"><img src="../../images/wham-wrist/wrist-front.jpg" alt="The aluminum wrist on a black stand on an optical table, against a black backdrop: a flat drum at the bottom, two spools and a pulley above it, and a black handle with a thumb stick at the top" width="1800" height="1204"></a>
+  <figcaption>The finished wrist on a bench stand. The forearm goes through the drum at the bottom and the hand holds the grip at the top.</figcaption>
+</figure>
+
+<p>This is a force-feedback wrist for the end of a WAM arm that the operator wears as the leader. I called it the WHAM wrist while I was building it; in my thesis it&rsquo;s the AW-2, the Alberta Wrist with two driven axes. I designed it, machined it, built the electronics in the handle and tested it on the bench in 2026, and it&rsquo;s my biggest machining project to date. It comes after the <a href="../coaxial-semi-differential-wrist/index.html">coaxial semi-differential wrist</a>. Both motors are rated for more than twice the torque I asked for, and the joint that turns the forearm moves easily. The one that bends the wrist has about three times its friction and a large torque ripple.</p>
+
+<figure>
+  <img src="../../images/wham-wrist/worn.jpg" alt="A man in a green cap and dark T-shirt with his forearm through an aluminum wrist on the end of a grey WAM arm, holding a black handle, in front of a black curtain" width="1400" height="788" loading="lazy">
   <figcaption>April 7, 2026. The wrist on the end of the WAM leader.</figcaption>
 </figure>
 
-<p>The WHAM wrist is my attempt to pull everything together into one final design. I built it in early 2026, and it&rsquo;s my biggest machining project to date. It mounts on the forearm of a WAM that the operator wears as the leader, and it comes after the <a href="../coaxial-semi-differential-wrist/index.html">coaxial semi-differential wrist</a>.</p>
+<h2>Two driven axes and a thumb stick</h2>
+<p>The coaxial wrist had four driven joints. This one has two, pronation&ndash;supination (PS) and flexion&ndash;extension (FE). Their axes cross near the operator&rsquo;s own wrist, and they map one to one onto the follower WAM&rsquo;s J5 and J6.</p>
+<div class="pair natural">
+  <figure>
+    <a href="../../images/wham-wrist/worn-cuffs.jpg"><img src="../../images/wham-wrist/worn-cuffs.jpg" alt="A forearm through the aluminum drum of the wrist with the hand around the black handle, black straps at the forearm and upper arm, and the grey WAM arm underneath. Labels mark the handle and the cuffs" width="1068" height="1588" loading="lazy"></a>
+    <figcaption>On the leader, with both cuffs strapped to my arm.</figcaption>
+  </figure>
+  <figure>
+    <a href="../../images/wham-wrist/axes.jpg"><img src="../../images/wham-wrist/axes.jpg" alt="CAD render of the wrist with a vertical blue PS axis through the middle of the drum and an orange FE axis through the motor, crossing at a point below the grip. A label marks the passive slide behind the grip" width="1244" height="1588" loading="lazy"></a>
+    <figcaption>The two axes cross below the grip, about where the operator&rsquo;s wrist sits.</figcaption>
+  </figure>
+</div>
 
-<h2>Two haptic joints and a joystick</h2>
-<p>The coaxial wrist had four joints. This one has two haptic ones, pronation&ndash;supination (PS) and flexion&ndash;extension (FE). Their axes cross at the operator&rsquo;s wrist, so a torque on the handle reaches the hand as a pure moment, and they map one to one onto the follower WAM&rsquo;s J5 and J6.</p>
-<p>Radial&ndash;ulnar deviation (RU) is gone, because the WAM&rsquo;s roll&ndash;pitch&ndash;roll wrist has no joint to match it: RU bends the hand sideways, while the follower&rsquo;s J7 spins the tool about its own axis. J7 turns through 344&deg;, and an operator&rsquo;s roughly 55&deg; of RU would cover about 16% of that. So J7 goes to a thumb joystick on the handle, in rate mode, where deflection sets J7&rsquo;s speed and letting go holds the angle. Dropping RU also takes a motor and a transmission off the far end of the leader.</p>
-<p>PS turns &plusmn;170&deg; and FE &plusmn;90&deg;, both more than a human wrist can manage, because the ranges come from the follower: J5 travels 344&deg; between its stops and J6 &plusmn;90&deg;. The coaxial wrist only got &plusmn;90&deg; of PS.</p>
+<p>The hand&rsquo;s third axis, ulnar&ndash;radial deviation (UR), is missing on purpose. The follower&rsquo;s wrist is roll&ndash;pitch&ndash;roll and a hand&rsquo;s isn&rsquo;t. UR bends the hand sideways, while the follower&rsquo;s J7 spins the tool about its own axis. J7 turns through 344&deg;, and an operator&rsquo;s roughly 55&deg; of UR would cover about a sixth of that. So J7 goes to a thumb stick on the handle, where deflection sets J7&rsquo;s speed and letting go holds the angle, and the follower keeps its full distal roll. It also takes a motor and a transmission off the far end of the leader. The downside is that control is split between wrist and thumb, with no force feedback on that last joint.</p>
+<p>I built it around torque and travel. By design PS turns &plusmn;170&deg; and FE &plusmn;90&deg;, both more than a human wrist can manage, because the ranges come from the follower: J5 travels 344&deg; between its stops and J6 180&deg;. With a loose grip the handle can turn in the hand, so the extra range is usable. The coaxial wrist only got &plusmn;90&deg; of PS.</p>
 
 <h2>Attaching it to the arm</h2>
-<p>The WAM&rsquo;s upper arm is 550&nbsp;mm long, against about 330&nbsp;mm for a 1.75&nbsp;m adult, so the operator&rsquo;s elbow and the leader&rsquo;s can&rsquo;t line up. In the plane of the arm, operator and leader form a closed loop, and Kutzbach&rsquo;s formula gives its mobility from the number of links \(n\) and one-DOF joints \(j\):</p>
+<p>The WAM&rsquo;s upper arm is 550&nbsp;mm long, against about 330&nbsp;mm for someone 1.75&nbsp;m tall, so the operator&rsquo;s elbow and the leader&rsquo;s can&rsquo;t line up. In the plane of the arm, operator and leader form a closed loop, and its mobility follows from the number of links \(n\) and one-DOF joints \(j\):</p>
 \[ M = 3(n-1) - 2j \]
-<p>Bolt the cuff straight to the leader&rsquo;s forearm and the loop is a four-bar: ground, the operator&rsquo;s upper arm, the joined forearms and the leader&rsquo;s upper arm. That gives \(M = 3 \cdot 3 - 2 \cdot 4 = 1\), which pins the operator&rsquo;s shoulder and elbow to one path. Moving off it means leaning or hunching against the cuff.</p>
-<p>So the WHAM wrist has a passive revolute joint between the leader&rsquo;s forearm and the wrist&rsquo;s forearm cuff, parallel to the leader&rsquo;s elbow. One more link and one more joint:</p>
-\[ M = 3(5-1) - 2 \cdot 5 = 2 \]
-<p>Two is what the operator&rsquo;s shoulder and elbow have in that plane, so the operator&rsquo;s arm sets the leader&rsquo;s pose. The price is that the leader&rsquo;s elbow angle no longer equals the operator&rsquo;s. An MA600 magnetic encoder on the passive joint tracks its angle, so the wrist&rsquo;s weight can still be compensated in any pose.</p>
-<p>A forearm cuff on the wrist and an upper-arm cuff on the biceps slide along carbon-fibre rods to fit different arm lengths. Both are lined with 2&nbsp;mm of high-density EVA foam and 2&nbsp;mm of neoprene, with silicone strips that grip the arm.</p>
+<p>Bolt the cuff straight to the leader&rsquo;s forearm and the loop is a four-bar: ground, the operator&rsquo;s upper arm, the joined forearms and the leader&rsquo;s upper arm. That gives \(M = 3 \cdot 3 - 2 \cdot 4 = 1\), so the operator&rsquo;s shoulder and elbow can only move together along one path.</p>
+<p>So the AW-2 has a passive joint between the leader&rsquo;s forearm and the cuff, parallel to the leader&rsquo;s elbow and 0.30&nbsp;m beyond it. One more link and one more joint make it a five-bar, with \(M = 3 \cdot 4 - 2 \cdot 5 = 2\), which is what the operator&rsquo;s shoulder and elbow need in that plane.</p>
+<div class="pair natural">
+  <figure>
+    <a href="../../images/wham-wrist/four-bar.png"><img src="../../images/wham-wrist/four-bar.png" alt="Line drawing of a grey leader arm and an orange operator arm hanging from two fixed shoulders, joined at the forearms by the blue wrist. A black square marks the pivot as locked" width="1360" height="1172" loading="lazy"></a>
+    <figcaption>Pivot locked, a four-bar. The elbow can&rsquo;t bend unless the shoulder moves too.</figcaption>
+  </figure>
+  <figure>
+    <a href="../../images/wham-wrist/five-bar.png"><img src="../../images/wham-wrist/five-bar.png" alt="The same drawing with an open circle at the pivot. The operator&rsquo;s upper arm is in the same place but the elbow is bent further, and the leader has moved to follow" width="1360" height="1172" loading="lazy"></a>
+    <figcaption>Pivot free, a five-bar. The elbow has bent with the upper arm where it was. The pose is illustrative.</figcaption>
+  </figure>
+</div>
+
+<p>The price is that the leader&rsquo;s elbow angle no longer equals the operator&rsquo;s. An MA600 magnetic encoder on the passive joint tracks its angle, so the wrist&rsquo;s weight can still be compensated in any pose.</p>
+<figure>
+  <a href="../../images/wham-wrist/arm-attachment.jpg"><img src="../../images/wham-wrist/arm-attachment.jpg" alt="CAD render of the wrist and its arm attachment: a black tower with a flange on the left, a large round passive joint with its axis marked, two cuffs on carbon-fibre rods, and the aluminum drum and black handle on the right" width="1800" height="1215" loading="lazy"></a>
+  <figcaption>The attachment. The tower bolts to the leader&rsquo;s forearm, and everything above it pivots about the passive joint.</figcaption>
+</figure>
+
+<p>The forearm cuff and the upper-arm cuff slide along carbon-fibre rods to fit different arm lengths. Both are lined with 2&nbsp;mm of high-density EVA foam and 2&nbsp;mm of neoprene, with silicone strips that grip the arm.</p>
 
 <h2>A printed version first</h2>
 <div class="pair">
@@ -88,7 +119,7 @@
 <p>The printed version already had the final layout: a big drum around the forearm for PS, cable-driven from a pinion on a base plate beside it, with the FE drive riding on the drum.</p>
 
 <h2>Machining the drum</h2>
-<p>The biggest machined part is the PS drum, 185&nbsp;mm across and driven by an 18&nbsp;mm pinion in a single cable stage. It started as a round blank of 6061-T6 on a Tormach PCNC 1100.</p>
+<p>The biggest machined part is the PS drum, 185&nbsp;mm across. It started as a round blank of 6061-T6 on a Tormach PCNC 1100.</p>
 <div class="pair portrait">
   <figure>
     <a href="../../images/wham-wrist/drum-blank.jpg"><img src="../../images/wham-wrist/drum-blank.jpg" alt="A round aluminum blank clamped in a vise on the table of a Tormach PCNC 1100 mill" loading="lazy"></a>
@@ -108,17 +139,26 @@
   </figure>
 </div>
 
-<h2>The FE drive</h2>
-<p>A single-stage FE drive with the same ratio as PS would need a drum of about 180&nbsp;mm hanging beside the wrist, so FE reduces in two stages. An 18&nbsp;mm motor pinion drives a 36&nbsp;mm drum, and a 15&nbsp;mm pinion on the same shaft drives the 77&nbsp;mm output pulley. There are two of these intermediate shafts, one on each side of the joint.</p>
-<p>The motor sits on the FE axis inside the output pulley, which turns on its own bearings around the fixed motor housing with about 1&nbsp;mm of radial clearance. First-stage cables run over the top of the motor pinion and second-stage cables along the bottom to the output pulley, so the two stages form one closed, preloaded cable loop. Nesting the motor shortens the joint, which lets the wrist sit lower on the forearm, nearer the operator&rsquo;s own wrist.</p>
-<div class="pair">
+<h2>The cable drives</h2>
+<p>Both drives follow the approach Bill Townsend and Ken Salisbury took with the WAM: low-ratio cable reductions that are easy to push backwards, so the controller has less to correct. Through a reduction \(N\), the motor&rsquo;s friction and ripple feel \(N\) times larger at the handle and its rotor inertia \(N^2\) times larger. I kept both joints near 10:1.</p>
+<p>PS has one stage, an 18&nbsp;mm pinion on the 185&nbsp;mm drum. Each ratio is taken at the cable centreline, so every diameter gets one cable diameter, \(d = 0.965\)&nbsp;mm, added to it:</p>
+\[ N_{\text{PS}} = \frac{185 + d}{18 + d} = 9.81 \]
+<p>A drum that size beside the hand would be in the way, so FE gets nearly the same ratio in two smaller stages. An 18&nbsp;mm motor pinion drives a 36&nbsp;mm drum, and a 15&nbsp;mm pinion on the same shaft drives the 77&nbsp;mm output pulley:</p>
+\[ N_{\text{FE}} = \frac{36 + d}{18 + d} \cdot \frac{77 + d}{15 + d} = 9.52 \]
+<figure>
+  <a href="../../images/wham-wrist/fe-drive-apart.jpg"><img src="../../images/wham-wrist/fe-drive-apart.jpg" alt="Exploded CAD render of the FE drive along its axis: an 18 mm pinion wrapped in red cable, a black motor, a 77 mm output pulley with two turns of blue cable, and two intermediate shafts with a 36 mm drum in red and a 15 mm pinion in blue" width="1760" height="1262" loading="lazy"></a>
+  <figcaption>The FE drive pulled apart along its axis. The first cable stage is red and the second is blue.</figcaption>
+</figure>
+
+<p>The motor sits on the FE axis inside the output pulley, which turns on its own bearings around the fixed motor housing with about 1&nbsp;mm of radial clearance. First-stage cables run over the top of the motor pinion and second-stage cables along the bottom to the output pulley, so the two stages form one closed, preloaded cable loop. Nesting the motor shortens the joint, which lets the wrist sit lower on the forearm.</p>
+<div class="pair portrait">
   <figure>
-    <a href="../../images/wham-wrist/fe-front.jpg"><img src="../../images/wham-wrist/fe-front.jpg" alt="The spoked aluminum drum held up in one hand, with a motor between two short aluminum pulleys mounted across the top" loading="lazy"></a>
-    <figcaption>February 9. The FE drive on the drum, with the motor between the two intermediate pulleys.</figcaption>
+    <a href="../../images/wham-wrist/fe-drive-assembled.jpg"><img src="../../images/wham-wrist/fe-drive-assembled.jpg" alt="CAD render of the assembled FE drive in its frame, with the motor inside the output pulley and a red cable running from the pinion down to the drum on the intermediate shaft" width="1200" height="1600" loading="lazy"></a>
+    <figcaption>The same parts together in their frame.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/wham-wrist/fe-back.jpg"><img src="../../images/wham-wrist/fe-back.jpg" alt="The back of the drum, showing a pocketed aluminum bracket across the top behind the spokes" loading="lazy"></a>
-    <figcaption>From the back.</figcaption>
+    <a href="../../images/wham-wrist/fe-cabled.jpg"><img src="../../images/wham-wrist/fe-cabled.jpg" alt="The FE drive on a white box, with steel cable wrapped on the motor pinion, the two intermediate pulleys and the large output pulley, and copper crimps on the cable ends" width="1050" height="1400" loading="lazy"></a>
+    <figcaption>March 6. The FE drive cabled up on a motor box, with copper crimps on the cable ends.</figcaption>
   </figure>
 </div>
 <div class="pair portrait">
@@ -136,23 +176,20 @@
   <figcaption>February 19. Drum on the base plate, FE drive on the drum, and a bike grip on the handle mount.</figcaption>
 </figure>
 
+<p>Both joints use a CubeMars GL60 KV25, an outer-rotor gimbal motor that I picked for its low cogging. Through the ratios PS gets 5.9&nbsp;N&middot;m rated and 17.2 peak, and FE 5.7 and 16.7. My targets were 2.5 continuous and 7 peak, about what a young man&rsquo;s wrist can manage in its weakest direction. The drawback is the big rotor, whose 0.355&nbsp;kg&middot;cm&sup2; reflects to 34&nbsp;kg&middot;cm&sup2; at PS and 32 at FE. I take a hand as about 25.</p>
+
 <h2>Tensioners inside the pinions</h2>
 <p>Each cable stage is an antagonistic pair wrapped on its pinion. Pretension keeps both sides taut so there&rsquo;s no backlash, and it has to be high enough that the cable doesn&rsquo;t slip at peak torque. Anything beyond that just adds bearing friction and torque ripple, so I wanted a way to set it finely, in place, with the wrist assembled.</p>
-<p>The part I&rsquo;m proudest of is that the tensioners are inside the motor pinions. There&rsquo;s no turnbuckle or idler anywhere in the cable run. Each motor pinion is split in two, in a scheme similar to the WAM&rsquo;s own. The fixed half is part of the rotor hub, and the tensioning half rides on a one-way needle clutch between two thrust bearings, held down by a wave spring under the preload screw. Each half carries eight wraps of one end of the cable.</p>
-
+<p>The part I&rsquo;m proudest of is that the tensioners are inside the motor pinions. There&rsquo;s no turnbuckle or idler anywhere in the cable run. Each motor pinion is split in two, as in Townsend&rsquo;s design for the WAM, and I added a one-way clutch. The fixed half is part of the rotor hub, and the tensioning half rides on the clutch between two thrust bearings, held down by a wave spring under the preload screw. Each half carries eight wraps of one end of the cable.</p>
 <figure>
   <img src="../../images/wham-wrist/pinion-section.png" alt="Section drawing of the split pinion on the GL60 motor: the fixed half of the pinion is part of the rotor hub, and the tensioning half sits above it on a one-way clutch between two thrust bearings, held down by a wave spring, washer and preload screw. Cable wraps both halves" width="1400" height="1022" loading="lazy">
-  <figcaption>Section through the tensioning pinion on the GL60 motor.</figcaption>
+  <figcaption>Section through the tensioning pinion. Turning the orange half winds the cable tighter, and the green clutch holds it.</figcaption>
 </figure>
 
 <p>To tension a drive, I turn the tensioning half against the fixed half, which winds cable onto it and tightens the whole loop. The clutch only lets it turn one way, so it holds whatever tension I reach and I can creep up on the right value. Because the clutch sits on the motor shaft, that one adjustment sets the pretension of the whole loop, both stages of the FE drive included.</p>
-<p>How much pretension is enough comes from the capstan equation. With a pretension \(T_0\) in both branches, a torque \(\tau\) on a pinion of radius \(r\) raises one branch and lowers the other by \(\tau/2r\). The cable can&rsquo;t slip as long as the ratio of the two stays under \(e^{\mu\beta}\), where \(\mu\) is the friction coefficient and \(\beta\) the wrap angle:</p>
-\[ \frac{T_0 + \tau/2r}{T_0 - \tau/2r} \le e^{\mu\beta} \quad\Longrightarrow\quad T_0 \ge \frac{\tau}{2r}\,\coth\!\left(\frac{\mu\beta}{2}\right). \]
-<p>Eight wraps is \(\beta = 16\pi\), so for any friction coefficient of 0.1 or more the \(\coth\) term is within about 1.5% of 1. With that many wraps slip is a non-issue, and the pretension only has to keep the slack side from going slack. For the PS drive, with the GL60&rsquo;s 1.75&nbsp;N&middot;m peak on the 18&nbsp;mm pinion (9.48&nbsp;mm to the cable centreline), that&rsquo;s about 92&nbsp;N.</p>
-<figure class="tall">
-  <a href="../../images/wham-wrist/fe-cabled.jpg"><img src="../../images/wham-wrist/fe-cabled.jpg" alt="The FE drive on a white box, with steel cable wrapped on the motor pinion, the two intermediate pulleys and the large output pulley, and copper crimps on the cable ends" width="1050" height="1400" loading="lazy"></a>
-  <figcaption>March 6. The FE drive cabled up on a motor box, with copper crimps on the cable ends.</figcaption>
-</figure>
+<p>How much is enough comes from the capstan equation. With a pretension \(T_0\) in both branches, a torque \(\tau\) on a pinion of radius \(r\) raises one branch and lowers the other by \(\tau/2r\), and the cable holds as long as the ratio of the two stays under \(e^{\mu\beta}\), where \(\mu\) is the friction coefficient and \(\beta\) the wrap angle:</p>
+\[ T_0 \ge \frac{\tau}{2r}\,\coth\!\left(\frac{\mu\beta}{2}\right) \]
+<p>Eight wraps is \(\beta = 16\pi\), so for any friction coefficient of 0.1 or more the \(\coth\) term is within about 1.5% of 1, and the pretension only has to keep the slack side from going slack. On PS, with the motor&rsquo;s 1.75&nbsp;N&middot;m peak on the 18&nbsp;mm pinion, that&rsquo;s about 92&nbsp;N, and I designed for 1.5 times the minimum. In practice I tightened each stage with the motor holding peak torque until the output stopped slipping when I turned it with a wrench.</p>
 <div class="pair">
   <figure>
     <video controls muted loop playsinline preload="none" poster="../../images/wham-wrist/drum-turning.jpg" width="540" height="960">
@@ -169,7 +206,7 @@
 </div>
 
 <h2>The handle</h2>
-<p>The handle has a two-axis thumb joystick with a click, a bumper button and the adaptive-trigger module from a PlayStation 5 DualSense controller, in which a small brushed DC motor sets the trigger&rsquo;s resistance through a worm gear. A Teensy 4 in the handle reads the stick and the button and drives the trigger&rsquo;s motor. When it isn&rsquo;t driving J7, the joystick moves the mouse pointer, so the operator can use the PC without taking the wrist off.</p>
+<p>The handle has a two-axis thumb stick with a click, a bumper button and the adaptive-trigger module from a PlayStation 5 DualSense controller, in which a small brushed DC motor sets the trigger&rsquo;s resistance through a worm gear. The trigger commands the follower&rsquo;s gripper and reflects its force. A Teensy 4 in the handle reads the stick and the button and drives the trigger&rsquo;s motor. When it isn&rsquo;t driving J7, the stick moves the mouse pointer, so the operator can use the PC without taking the wrist off.</p>
 <p>The grip slides on a miniature linear guide along the FE output pulley&rsquo;s tang, with 25&nbsp;mm of free travel. That lets the operator centre their wrist on the joint axes and keeps the loop through forearm, wrist and hand from over-constraining.</p>
 <figure>
   <a href="../../images/wham-wrist/dualsense.jpg"><img src="../../images/wham-wrist/dualsense.jpg" alt="A PlayStation controller taken apart on a desk: the green main board with a black trigger unit at each end, and the blue shell behind it" width="1400" height="1050" loading="lazy"></a>
@@ -187,10 +224,6 @@
     <figcaption>February 18. The Teensy, trigger module and thumbstick in the printed handle.</figcaption>
   </figure>
   <figure>
-    <a href="../../images/wham-wrist/handle-grip.jpg"><img src="../../images/wham-wrist/handle-grip.jpg" alt="A hand holding the closed black handle with the thumb near the stick, and a laptop showing the handle in CAD" loading="lazy"></a>
-    <figcaption>Holding the printed handle, with its CAD on the laptop.</figcaption>
-  </figure>
-  <figure>
     <a href="../../images/wham-wrist/handle-board-1.jpg"><img src="../../images/wham-wrist/handle-board-1.jpg" alt="A narrow hand-wired perfboard with coloured jumper wires and a white connector, held over a black plate" loading="lazy"></a>
     <figcaption>March 2. The hand-wired board for the handle.</figcaption>
   </figure>
@@ -198,11 +231,11 @@
     <a href="../../images/wham-wrist/handle-board-2.jpg"><img src="../../images/wham-wrist/handle-board-2.jpg" alt="The other side of the perfboard, with a small chip on an adapter, a green module and resistors" loading="lazy"></a>
     <figcaption>The other side.</figcaption>
   </figure>
+  <figure>
+    <a href="../../images/wham-wrist/handle-open.jpg"><img src="../../images/wham-wrist/handle-open.jpg" alt="The handle shell open on a desk, with the thumbstick at the top, the trigger module and its small motor, and the perfboard in the grip" loading="lazy"></a>
+    <figcaption>March 14. The handle opened up, with the board in the grip.</figcaption>
+  </figure>
 </div>
-<figure class="tall">
-  <a href="../../images/wham-wrist/handle-open.jpg"><img src="../../images/wham-wrist/handle-open.jpg" alt="The handle shell open on a desk, with the thumbstick at the top, the trigger module and its small motor, and the perfboard in the grip" width="1050" height="1400" loading="lazy"></a>
-  <figcaption>March 14. The handle opened up, with the board in the grip.</figcaption>
-</figure>
 
 <h2>With an arm in it</h2>
 <div class="pair">
@@ -213,24 +246,12 @@
     <figcaption>March 10. From above: a forearm through the drum, moving the handle through PS and FE.</figcaption>
   </figure>
   <figure>
-    <video controls muted loop playsinline preload="none" poster="../../images/wham-wrist/fe-close.jpg" width="540" height="960">
-      <source src="../../images/wham-wrist/fe-close.mp4" type="video/mp4">
+    <video controls muted loop playsinline preload="none" poster="../../images/wham-wrist/strapped-in.jpg" width="540" height="960">
+      <source src="../../images/wham-wrist/strapped-in.mp4" type="video/mp4">
     </video>
-    <figcaption>March 10. Moving the handle through FE by hand, forearm resting in the drum.</figcaption>
+    <figcaption>March 14. Strapped in on the stand, moving through PS and FE.</figcaption>
   </figure>
 </div>
-<figure>
-  <a href="../../images/wham-wrist/on-stand.jpg"><img src="../../images/wham-wrist/on-stand.jpg" alt="The wrist on a black stand on an optical table, tilted up, with a black forearm cuff and straps on top and the handle at the lower left" width="1400" height="1050" loading="lazy"></a>
-  <figcaption>March 14. On its stand on the optical table, with the forearm cuff on top.</figcaption>
-</figure>
-<figure class="tall">
-  <video controls muted loop playsinline preload="none" poster="../../images/wham-wrist/strapped-in.jpg" width="540" height="960">
-    <source src="../../images/wham-wrist/strapped-in.mp4" type="video/mp4">
-  </video>
-  <figcaption>March 14. Strapped in on the stand, moving through PS and FE.</figcaption>
-</figure>
-
-<h2>On the WAM</h2>
 <figure>
   <video controls muted loop playsinline preload="none" poster="../../images/wham-wrist/on-wam.jpg" width="1280" height="720">
     <source src="../../images/wham-wrist/on-wam.mp4" type="video/mp4">
@@ -238,41 +259,73 @@
   <figcaption>April 7. On the WAM leader, strapped at the forearm and upper arm, moving the arm around.</figcaption>
 </figure>
 
-<h2>Reductions and torque</h2>
-<p>I kept both reductions near 10:1. Backdriven through a reduction \(N\), the motor&rsquo;s friction feels \(N\) times larger and its rotor inertia \(N^2\) times larger, and a low ratio keeps the joints backdrivable enough to estimate torque from motor current.</p>
-<p>Each ratio is taken at the cable centreline, so every diameter gets one cable diameter, \(d = 0.965\)&nbsp;mm, added to it. PS has one stage:</p>
-\[ N_{\text{PS}} = \frac{185 + d}{18 + d} = 9.81 \]
-<p>FE has two:</p>
-\[ N_{\text{FE}} = \frac{36 + d}{18 + d} \cdot \frac{77 + d}{15 + d} = 1.95 \times 4.88 = 9.52 \]
-<p>Both joints use a CubeMars GL60 KV25 outer-rotor gimbal motor, which through the reductions gives:</p>
-\[ \begin{aligned} \text{PS:}\quad & 9.81 \times 0.6 = 5.9\ \mathrm{N{\cdot}m}\ \text{rated}, \qquad 9.81 \times 1.75 = 17.2\ \mathrm{N{\cdot}m}\ \text{peak} \\ \text{FE:}\quad & 9.52 \times 0.6 = 5.7\ \mathrm{N{\cdot}m}\ \text{rated}, \qquad 9.52 \times 1.75 = 16.7\ \mathrm{N{\cdot}m}\ \text{peak} \end{aligned} \]
-<p>The rotor&rsquo;s 355&nbsp;g&middot;cm&sup2; reflects to \(9.81^2 \times 355 \approx 34\) and \(9.52^2 \times 355 \approx 32\)&nbsp;kg&middot;cm&sup2; at the joints. With 24 slots and 28 poles, the GL60&rsquo;s cogging repeats 168 times per revolution, the least common multiple of the two. At the joint that&rsquo;s a period of about 0.22&deg;, and the 2.4&nbsp;cN&middot;m of cogging torque CubeMars gives scales to about 0.23&ndash;0.24&nbsp;N&middot;m.</p>
+<h2>What it measures</h2>
+<figure>
+  <a href="../../images/wham-wrist/bench-labelled.jpg"><img src="../../images/wham-wrist/bench-labelled.jpg" alt="The aluminum wrist on a black stand on an optical table, against a black backdrop, with labels on the passive slide behind the handle, the FE output pulley and the PS drum" width="1800" height="1275" loading="lazy"></a>
+  <figcaption>The PS drum, the FE output pulley, and the passive slide behind the handle.</figcaption>
+</figure>
+
+<p>I ran both joints through my <a href="../wrist-test-suite/index.html">test suite</a>, which has the methods and the full comparison with the next wrist. I tested the one wrist I built, with nobody holding the handle, and the torques are the motor controllers&rsquo; own estimates, which I haven&rsquo;t calibrated against a load.</p>
+
+<h3>Free motion</h3>
+<p>PS turns much more easily than FE. It slides at 0.15&nbsp;N&middot;m of friction and FE at 0.50, about three times as much. FE has two cable stages in one preloaded loop, with more bearings and pinions along the way.</p>
+<div class="pair natural">
+  <figure>
+    <a href="../../images/wham-wrist/free-motion-ps.png"><img src="../../images/wham-wrist/free-motion-ps.png" alt="Torque against PS angle over 30 degrees. The two directions run at about plus and minus 0.17 N·m with small spikes, and their average stays near zero" width="1360" height="1100" loading="lazy"></a>
+    <figcaption>PS turned slowly both ways, at 2&deg;/s. Half the gap between the two directions is friction.</figcaption>
+  </figure>
+  <figure>
+    <a href="../../images/wham-wrist/free-motion-fe.png"><img src="../../images/wham-wrist/free-motion-fe.png" alt="Torque against FE angle over 30 degrees on the same scale. Both directions swing up and down by about 0.7 N·m every 2.7 degrees, between 0.2 and 1.25 N·m in size, and so does their average" width="1360" height="1100" loading="lazy"></a>
+    <figcaption>FE on the same scale. The wave in the black line is locked to the motor&rsquo;s position.</figcaption>
+  </figure>
+</div>
+
+<p>FE also has a large torque ripple, 0.69&nbsp;N&middot;m peak to peak, which is more than its friction. It repeats every 2.7&deg; at the handle, or 14 times per motor turn, once for each of the motor&rsquo;s pole pairs. That could be cogging, commutation or current sensing, and I couldn&rsquo;t separate them. On PS it was 0.32&nbsp;N&middot;m, though that changed between runs, from 0.08 to 0.40. I don&rsquo;t compensate it on either joint, so it reaches the hand. PS also has a stretch of about 60&deg; where the cable tightens near a slot in the pinion, which I left out of the friction numbers.</p>
+<p>The inertia came out at about 160&nbsp;kg&middot;cm&sup2; on PS and 120 on FE, though the FE estimates ranged from 67 to 128 depending on the method. The rotors are only about a quarter of it.</p>
+
+<h3>Stiff contact</h3>
+<p>A virtual wall is a spring that the software computes, and delay is what limits it. The spring reacts to where the joint was a moment ago, so it pushes too hard on the way out and gives back more energy than it took. Each joint has a moteus-c1 controller, and I can close the loop in two places: on the PC, over USB and CAN-FD, with an effective delay of about 3&nbsp;ms on PS, or inside the controller at 30&nbsp;kHz, where the delay was too short to measure.</p>
+<p>On PS, moving the spring into the motor controller raised the stiffest one that stayed stable from 308 to 3350&nbsp;N&middot;m/rad. That&rsquo;s at the motor&rsquo;s encoder, though, and the operator holds the other end of a cable. The two springs are in series,</p>
+\[ K_\text{handle} = \frac{K\,K_\text{cable}}{K + K_\text{cable}}, \]
+<p>so the handle can never feel stiffer than the cable. From the first cable resonance, at 66&nbsp;Hz, I estimate that about 4.5 times is left at the handle out of the elevenfold gain at the motor.</p>
 
 <table class="specs">
-  <tr><th>Haptic joints</th><td>Pronation&ndash;supination (PS) and flexion&ndash;extension (FE)</td></tr>
-  <tr><th>Range</th><td>PS &plusmn;170&deg;, FE &plusmn;90&deg;</td></tr>
+  <tr><th style="width: 34%">Stiffest stable spring, no damping (N&middot;m/rad)</th><td style="width: 26%"><strong>On the PC</strong></td><td><strong>In the motor controller</strong></td></tr>
+  <tr><th>PS, at the motor</th><td>308 (other runs 202)</td><td>3350 (other runs 3970)</td></tr>
+  <tr><th>PS, at the handle (estimated)</th><td>260 to 270</td><td>1200 to 1300</td></tr>
+  <tr><th>FE, at the motor</th><td>397</td><td>No limit found. The test pulse moved the joint only about 0.01&deg;, so friction was holding it</td></tr>
+</table>
+
+<p>I didn&rsquo;t measure the stiffness at the handle, and different fits disagree on the cable, so the 4.5 is rough. Either way, once the spring in the loop is about as stiff as the cable, a faster loop stops helping much and the transmission is the part to improve. FE is the softer of the two, with its first resonance at 39&nbsp;Hz. A cable drive&rsquo;s stiffness grows with the square of the output radius, and FE has 39&nbsp;mm against 93 on PS, with two stages in series.</p>
+<p>The fast loop makes a clearer difference when the joint runs into a wall. On PS, walls of 100 to 500&nbsp;N&middot;m/rad on the PC threw the joint back faster than it arrived. None of the walls in the motor controller did, up to 1000.</p>
+<div class="pair natural">
+  <figure>
+    <a href="../../images/wham-wrist/walls-ps.png"><img src="../../images/wham-wrist/walls-ps.png" alt="Speed out over speed in against wall stiffness on PS. The PC loop rises from 0.76 at 20 N·m/rad through 1 between 50 and 100 to 1.15 at 500. The motor controller stays between 0.4 and 0.83 up to 1000" width="1360" height="1100" loading="lazy"></a>
+    <figcaption>PS, meeting the wall at 106 to 120&deg;/s. The open circle is a single impact, the rest are two. I left out the PC wall at 1000, which hit my torque cap.</figcaption>
+  </figure>
+  <figure>
+    <a href="../../images/wham-wrist/walls-fe.png"><img src="../../images/wham-wrist/walls-fe.png" alt="The same plot for FE. The PC loop rises from 0.3 at 100 N·m/rad to 1.24 at 1000, and the motor controller falls from 0.36 to 0.18" width="1360" height="1100" loading="lazy"></a>
+    <figcaption>FE. Friction had slowed it to 63 to 71&deg;/s by the time it hit the wall, and it never came back out of the softest ones.</figcaption>
+  </figure>
+</div>
+
+<p>FE looks better here than PS, but it hit the wall at a little over half the speed, and its friction soaks up part of the bounce. The same friction that spoils free motion helps in contact.</p>
+
+<h2>Specifications</h2>
+<table class="specs">
+  <tr><th>Range (design)</th><td>PS &plusmn;170&deg;, FE &plusmn;90&deg;</td></tr>
   <tr><th>Reductions</th><td>PS 9.81:1, one cable stage (18 to 185&nbsp;mm); FE 9.52:1, two stages (18 to 36&nbsp;mm, 15 to 77&nbsp;mm)</td></tr>
   <tr><th>Motors</th><td>CubeMars GL60 KV25, 0.6&nbsp;N&middot;m rated, 1.75&nbsp;N&middot;m peak</td></tr>
-  <tr><th>Joint torque</th><td>PS 5.9 rated, 17.2 peak; FE 5.7 rated, 16.7 peak (N&middot;m)</td></tr>
+  <tr><th>Joint torque</th><td>PS 5.9 rated, 17.2 peak; FE 5.7 rated, 16.7 peak (N&middot;m, from the motor&rsquo;s ratings). Capped at 10 in the tests</td></tr>
   <tr><th>Controllers</th><td>mjbots moteus-c1, one per joint</td></tr>
   <tr><th>Position sensing</th><td>Motor side: AS5047P on the controller (PS), off-axis MPS MA600 on the rotor (FE)</td></tr>
   <tr><th>Cable</th><td>0.97&nbsp;mm 7&times;19 stainless steel (18-8)</td></tr>
-  <tr><th>Passive joints</th><td>Attachment revolute with an MA600 encoder; 25&nbsp;mm handle slide</td></tr>
-  <tr><th>Handle</th><td>Teensy 4, two-axis thumb joystick with click, PS5 adaptive trigger, bumper button</td></tr>
-  <tr><th>Material</th><td>6061-T6 aluminum</td></tr>
-  <tr><th>Mass</th><td>3.6&nbsp;kg, within the 4&nbsp;kg payload of a four-joint WAM</td></tr>
+  <tr><th>Mass</th><td>2.40&nbsp;kg for the wrist, 3.54&nbsp;kg with the arm attachment, within the 4&nbsp;kg payload of a four-joint WAM</td></tr>
   <tr><th>Supply</th><td>36&nbsp;V nominal</td></tr>
 </table>
 
-<h2>Update, May 2026</h2>
-<p>In May I left for Barrett Technology, where the last wrist in this series took shape: the <a href="../haptic-wrist-barrett/index.html">Alberta wrist</a>, designed and built with their engineers.</p>
-
-<h2>Update, October 2026: the test results</h2>
-<figure>
-  <a href="../../images/wham-wrist/finished.jpg"><img src="../../images/wham-wrist/finished.jpg" alt="The aluminum wrist on a black base on an optical table, against a black backdrop. A wide ring-shaped drum sits on the base, the cable drive stands on the drum with two round pulleys and a black moteus-c1 board at the front, and the black handle angles up and to the right" width="1400" height="930" loading="lazy"></a>
-  <figcaption>October 19, 2026. The finished wrist on the optical table.</figcaption>
-</figure>
-<p>In October 2026 I ran my <a href="../wrist-test-suite/index.html">test suite</a> on both joints; the full results are in that post. PS tracks position to 47&nbsp;Hz and FE to 31&nbsp;Hz at &minus;3&nbsp;dB, and FE has about three times the sliding friction of PS, 0.50&nbsp;N&middot;m against 0.15&nbsp;N&middot;m. By then I was writing a paper on the wrist with Martin Jagersand.</p>
+<h2>The next wrist</h2>
+<p>I&rsquo;ve only run the AW-2 on the leader in demonstrations. The wrist I went on to teleoperate with is the <a href="../haptic-wrist-barrett/index.html">AW-3</a>, which I designed at Barrett Technology with guidance from their engineers. It makes different trades. Its motors are small inrunners with about a seventh of the GL60&rsquo;s rotor inertia, each motor drives through a single cable reduction, and it drives UR as well, by sharing two motors between FE and UR through a cable differential. In exchange it has less torque and less travel than this one.</p>
         </div>
         <p class="post-contact">Questions or comments? Email me at <a href="mailto:justin@justinvalentine.ca">justin@justinvalentine.ca</a>.</p>
         <nav class="post-nav" aria-label="Older and newer posts"><a href="../end-effector-wrist/index.html">&larr; A direct-drive end-effector wrist</a><a href="../getting-this-site-off-the-ground/index.html">Getting this site off the ground &rarr;</a></nav>
