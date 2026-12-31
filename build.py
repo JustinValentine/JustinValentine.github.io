@@ -63,6 +63,10 @@ GISCUS = {
     "category": "Announcements",
     "category_id": "DIC_kwDOVkY9384DKtdl",
 }
+# Visitor counts with GoatCounter. Turned on once this is the site code (the CODE in CODE.goatcounter.com).
+GOATCOUNTER = "justinvalentine"
+COUNT_SCRIPT = f"""
+    <script data-goatcounter="https://{GOATCOUNTER}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>""" if GOATCOUNTER else ""
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 KATEX = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/"
@@ -189,7 +193,7 @@ def page(title, body, depth, current="", description="", head_extra="", tail="",
     <footer class="site-footer">
       <p><a href="mailto:{EMAIL}">{EMAIL}</a> &middot; <a href="{GITHUB}">GitHub</a> &middot; <a href="{SCHOLAR}">Google Scholar</a> &middot; <a href="{r}index.xml">RSS</a></p>
     </footer>
-{REDUCED_MOTION}{FILE_PREVIEW}{tail}
+{REDUCED_MOTION}{FILE_PREVIEW}{tail}{COUNT_SCRIPT}
   </body>
 </html>
 """
