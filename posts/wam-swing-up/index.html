@@ -64,22 +64,23 @@
   <figcaption>One friction element, and the loop that three of them make as the motor goes back and forth.</figcaption>
 </figure>
 
-<p>Two more things came out of the data. The arm&rsquo;s torques aren&rsquo;t quite in newton metres: when it says 1&nbsp;N&middot;m, about 0.8 comes out. I checked that with known weights, and the gravity terms in the fit say the same. Joint 1 also carried a steady 0.45&nbsp;N&middot;m of torque that has nothing to do with the pose. I put it in as a constant, though it was gone when I looked again after tensioning the cables, so I don&rsquo;t fully trust it.</p>
-<p>To see whether any of this is right, I played slow back-and-forth tests through the simulator. They were recorded ten days after the fitting data and the fit never saw them. The simulated arm runs a copy of libbarrett&rsquo;s position controller, so I can compare the torque it asks for with what the real one asked for.</p>
+<p>Two more things came out of the data. The arm&rsquo;s torques aren&rsquo;t quite in newton metres: to hold a real 1&nbsp;N&middot;m, it asks for only about 0.8. I checked that with known weights, and the gravity terms in the fit say the same. Joint 1 also carried a steady 0.45&nbsp;N&middot;m of torque that gravity doesn&rsquo;t explain. I put it in as a constant, but I don&rsquo;t fully trust it. In one pose it was there every time I checked, but in the poses I used for the pole the model needs much less of it.</p>
+<p>To see whether any of this is right, I played slow back-and-forth tests through the simulator. They were recorded ten days after the fitting data, and the fit of the links and the friction never saw them. The simulated arm runs a copy of libbarrett&rsquo;s position controller, so I can compare the torque it asks for with what the real one asked for.</p>
 
 <figure>
   <img src="../../images/wam-swing-up/friction-loops.png" alt="Two plots of commanded torque against joint angle. The arm and wam-mjx trace nearly the same wide loop. libbarrett's model is a flat line, through the middle for joint 1 and about 3 newton metres too high for joint 2" width="1503" height="711" loading="lazy" style="background: #fff">
-  <figcaption>One slow trip there and back for joint 1 and joint 2. The height of the loop is the friction. The small teeth on the arm&rsquo;s line aren&rsquo;t in the model.</figcaption>
+  <figcaption>One slow trip there and back for joint 1 and joint 2. The height of the loop is the friction. The slow wave in the model is the pull of the motor&rsquo;s magnets, the cogging, which I measured on these same tests. The small teeth on the arm&rsquo;s line aren&rsquo;t in the model.</figcaption>
 </figure>
 
 <table class="specs">
   <tr><th>Torque error (N&middot;m)</th><td>Joint 1</td><td>Joint 2</td><td>Joint 3</td><td>Joint 4</td></tr>
-  <tr><th>wam-mjx</th><td>0.07</td><td>0.35</td><td>0.47</td><td>0.20</td></tr>
+  <tr><th>wam-mjx, without the cogging</th><td>0.21</td><td>0.38</td><td>0.46</td><td>0.19</td></tr>
   <tr><th>wam-mjx, no friction</th><td>1.83</td><td>1.01</td><td>0.80</td><td>0.39</td></tr>
   <tr><th>Catalogue model</th><td>1.83</td><td>5.26</td><td>2.47</td><td>0.42</td></tr>
+  <tr><th>Catalogue model, with the 0.8</th><td>1.83</td><td>1.18</td><td>0.86</td><td>0.39</td></tr>
 </table>
 
-<p>Those are medians over the twelve slow tests. The simulator is written for MuJoCo&rsquo;s JAX version, so it can run a lot of arms at the same time on a graphics card, each with slightly different friction, torque scale and delay. The wrist is still mostly catalogue values, and the stretch of the cables is a first estimate.</p>
+<p>Those are medians over the twelve slow tests. The cogging is left out of the first row, because it was measured on these tests. With it, joint 1 goes down to 0.07. The simulator is written for MuJoCo&rsquo;s JAX version, so it can run a lot of arms at the same time on a graphics card, each with slightly different friction, torque scale and delay. The wrist is still mostly catalogue values, and the stretch of the cables is a first estimate.</p>
 
 <h2>The pole</h2>
 <p>The pole is a pine dowel with a stack of steel nuts on the end. It sits in a printed mount with two bearings, on the far side of the arm&rsquo;s force/torque sensor. Sideways it can go all the way around. Forward and back it only has about 42&deg; before it runs into the mount, so the swing-up has to happen sideways, and the forward and back angle has to stay small the whole time.</p>
@@ -144,11 +145,11 @@
 <p>My plan was to use no camera at all. The pole hangs off a force sensor, so the direction it pulls in should tell you where it is. In the simulator this worked really well. I gave it 48 random arms, each a little different from the model, and it swung the pole up and balanced it on all 48.</p>
 <p>On the arm it didn&rsquo;t. When I started with the pole held upright and let go, the hand just accelerated away. The one full swing-up I tried went cleanly to about 100&deg;, and then the hand lunged 27&nbsp;cm and joint 1 hit its speed limit.</p>
 <p>The problem is how little force there is to work with. Near upright, one degree of lean is 0.11&nbsp;N, on a sensor built for 80. The reading also moves by more than that for other reasons. It drifts slowly, along with the sensor&rsquo;s temperature, and it changes with where the hand is, even with no pole on it. Just above horizontal is the worst spot, because there the pole hardly pulls on the bearing at all, and a few tenths of a newton look like tens of degrees. That is what set off the lunge. The simulated sensor had noise, but nothing like this.</p>
-<p>The plot below is from later, when the camera was doing the balancing for 160 seconds. The pole was practically still. If I had believed the force sensor, it would have leaned by another 4&deg; in that time.</p>
+<p>The plot below is from later, when the camera was doing the balancing for 160 seconds. The pole was practically still. If I had believed the force sensor, its lean would have changed by 1 to 2&deg; in that time.</p>
 
 <figure>
-  <img src="../../images/wam-swing-up/force-lean.png" alt="Lean against time, forward/back and sideways. The camera's lines are flat near zero. The force sensor's lines drift by about 4 degrees over 160 seconds" width="1582" height="726" loading="lazy" style="background: #fff">
-  <figcaption>The lean according to the camera, which was in control, and according to the force sensor over the same 160&nbsp;seconds. The force sensor also starts off wrong, because I zeroed it with the pole not quite upright.</figcaption>
+  <img src="../../images/wam-swing-up/force-lean.png" alt="Lean against time, forward/back and sideways. The camera's lines are flat near zero. The force sensor's lines are 1 to 4 degrees off and wander by 1 to 2.5 degrees over 160 seconds" width="1582" height="726" loading="lazy" style="background: #fff">
+  <figcaption>The lean according to the camera, which was in control, and according to the force sensor over the same 160&nbsp;seconds. The force sensor also starts off wrong, because I zeroed it with the pole not quite upright. (Corrected on 31 December: this plot used to show a drift of 4&deg;. Most of that was the controller&rsquo;s own correction, which was already in the logged force.)</figcaption>
 </figure>
 
 <h2>The camera</h2>
